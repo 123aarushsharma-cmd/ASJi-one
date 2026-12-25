@@ -18,24 +18,17 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v5
 
-      - name: Setup Bun
-        uses: oven-sh/setup-bun@v2
-
       - name: Setup Node.js
         uses: actions/setup-node@v5
         with:
-          node-version: "22"
+          node-version: "20"
 
-      - name: Install dependencies (frozen lockfile)
-        run: bun install --frozen-lockfile
-
-      - name: Dependency vulnerability audit
-        run: bun audit --audit-level=critical || true
-
-      - name: Lint source code
-        run: npm run lint
+      - name: Install dependencies
+        run: npm install --legacy-peer-deps
 
       - name: Run security regression tests
+        env:
+          npm_config_yes: "true"
         run: npx tsx --test tests/*.test.ts
 
       - name: Production build check

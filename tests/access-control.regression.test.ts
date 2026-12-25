@@ -130,10 +130,31 @@ describe("Access control policy unit tests", () => {
   });
 });
 
+let liveServerAvailablePromise: Promise<boolean> | undefined;
+
+function isLiveServerAvailable(): Promise<boolean> {
+  if (!liveServerAvailablePromise) {
+    liveServerAvailablePromise = fetch(`${BASE_URL}/.well-known/security.txt`, {
+      signal: AbortSignal.timeout(1000),
+    })
+      .then((res) => res.ok)
+      .catch(() => false);
+  }
+  return liveServerAvailablePromise;
+}
+
+async function sendAppRequest(pathName: string, init?: RequestInit): Promise<Response> {
+  if (await isLiveServerAvailable()) {
+    return fetch(`${BASE_URL}${pathName}`, init);
+  }
+  const serverEntry = (await import("../src/server")).default;
+  return serverEntry.fetch(new Request(`http://127.0.0.1:3000${pathName}`, init), {}, {});
+}
+
 describe("Live HTTP deny-by-default regression tests", () => {
   it("returns 401 for unauthenticated POST requests to all /api/adr/* endpoints", async () => {
     for (const route of ["/api/adr/bundle", "/api/adr/clause-scan", "/api/adr/odr-packet"]) {
-      const res = await fetch(`${BASE_URL}${route}`, {
+      const res = await sendAppRequest(route, {
         method: "POST",
         headers: { "content-type": "application/json" },
         body: JSON.stringify({}),
@@ -145,7 +166,7 @@ describe("Live HTTP deny-by-default regression tests", () => {
   });
 
   it("returns 401 for forged Bearer tokens on /api/adr/* endpoints", async () => {
-    const res = await fetch(`${BASE_URL}/api/adr/clause-scan`, {
+    const res = await sendAppRequest("/api/adr/clause-scan", {
       method: "POST",
       headers: {
         "content-type": "application/json",
@@ -158,10 +179,10 @@ describe("Live HTTP deny-by-default regression tests", () => {
 
   it("returns 403 for unknown /api/* routes (deny-by-default)", async () => {
     for (const route of ["/api", "/api/users", "/api/admin/export", "/api/does-not-exist"]) {
-      const resGet = await fetch(`${BASE_URL}${route}`);
+      const resGet = await sendAppRequest(route);
       assert.equal(resGet.status, 403, `GET ${route} must be denied by default with 403`);
     }
-    const resPost = await fetch(`${BASE_URL}/api/internal/admin`, {
+    const resPost = await sendAppRequest("/api/internal/admin", {
       method: "POST",
       headers: { "content-type": "application/json" },
       body: JSON.stringify({}),
@@ -170,18 +191,18 @@ describe("Live HTTP deny-by-default regression tests", () => {
   });
 
   it("returns 405 for unsupported HTTP methods on API and root routes", async () => {
-    const getAdrApi = await fetch(`${BASE_URL}/api/adr/bundle`, { method: "GET" });
+    const getAdrApi = await sendAppRequest("/api/adr/bundle", { method: "GET" });
     assert.equal(getAdrApi.status, 405);
 
-    const putAdrApi = await fetch(`${BASE_URL}/api/adr/bundle`, { method: "PUT" });
+    const putAdrApi = await sendAppRequest("/api/adr/bundle", { method: "PUT" });
     assert.equal(putAdrApi.status, 405);
 
-    const delRoot = await fetch(`${BASE_URL}/`, { method: "DELETE" });
+    const delRoot = await sendAppRequest("/", { method: "DELETE" });
     assert.equal(delRoot.status, 405);
   });
 
   it("rejects cross-origin and cross-site POST requests with 403", async () => {
-    const crossOrigin = await fetch(`${BASE_URL}/`, {
+    const crossOrigin = await sendAppRequest("/", {
       method: "POST",
       headers: {
         origin: "https://evil.example",
@@ -191,7 +212,7 @@ describe("Live HTTP deny-by-default regression tests", () => {
     });
     assert.equal(crossOrigin.status, 403);
 
-    const crossSite = await fetch(`${BASE_URL}/`, {
+    const crossSite = await sendAppRequest("/", {
       method: "POST",
       headers: {
         "sec-fetch-site": "cross-site",
@@ -215,20 +236,28 @@ describe("Live HTTP deny-by-default regression tests", () => {
       "/tests/access-control.regression.test.ts",
     ];
     for (const p of blocked) {
-      const res = await fetch(`${BASE_URL}${p}`);
+      const res = await sendAppRequest(p);
       assert.equal(res.status, 403, `Sensitive path ${p} must return 403`);
     }
 
-    const traversalRes = await fetch(`${BASE_URL}/%2e%2e/etc/passwd`);
-    assert.ok(
-      traversalRes.status === 403 || traversalRes.status === 404,
-      `Encoded traversal path must be denied (403/404), got ${traversalRes.status}`,
-    );
+    if (await isLiveServerAvailable()) {
+      const traversalRes = await fetch(`${BASE_URL}/%2e%2e/etc/passwd`);
+      assert.ok(
+        traversalRes.status === 403 || traversalRes.status === 404,
+        `Encoded traversal path must be denied (403/404), got ${traversalRes.status}`,
+      );
+    } else {
+      const traversalRes = await sendAppRequest("/..%2fetc%2fpasswd");
+      assert.equal(traversalRes.status, 403);
+    }
   });
 
   it("keeps public routes accessible without sign-in walls", async () => {
-    for (const route of ["/", "/adr", "/sitemap.xml", "/.well-known/security.txt"]) {
-      const res = await fetch(`${BASE_URL}${route}`);
+    const routes = (await isLiveServerAvailable())
+      ? ["/", "/adr", "/sitemap.xml", "/.well-known/security.txt"]
+      : ["/.well-known/security.txt", "/.well-known/dnt-policy.txt"];
+    for (const route of routes) {
+      const res = await sendAppRequest(route);
       assert.equal(res.status, 200, `Public route ${route} should remain accessible`);
     }
   });

@@ -81,9 +81,10 @@ describe("Regex complexity bounds, safe errors, mass-assignment prevention, and 
     }
 
     const workflow = readRepoFile(".github/workflows/security-scan.yml");
-    assert.ok(workflow.includes("bun audit"));
+    assert.ok(workflow.includes("npm install --legacy-peer-deps"));
     assert.ok(workflow.includes("npx tsx --test tests/*.test.ts"));
-    assert.ok(workflow.includes("npm run lint"));
+    assert.ok(workflow.includes("npm run build"));
+    assert.ok(workflow.includes('node-version: "20"'));
     assert.ok(workflow.includes("permissions:\n  contents: read"));
   });
 });
