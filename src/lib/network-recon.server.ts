@@ -1,5 +1,6 @@
 import dns from "node:dns/promises";
 import tls from "node:tls";
+import * as cheerio from "cheerio";
 import {
   assertSafePublicHost,
   readLimitedResponseText,
@@ -230,6 +231,32 @@ export async function directChromeFetch(
   }
 }
 
+function hasCloudflareChallengeUrl(html: string): boolean {
+  if (!html) return false;
+  const $ = cheerio.load(html);
+  let matched = false;
+  $("[src], [href], [action]").each((_, el) => {
+    if (matched) return;
+    for (const attr of ["src", "href", "action"] as const) {
+      const rawUrl = ($(el).attr(attr) || "").trim();
+      if (!rawUrl) continue;
+      try {
+        const parsed = new URL(rawUrl);
+        if (
+          (parsed.protocol === "https:" || parsed.protocol === "http:") &&
+          parsed.hostname.toLowerCase() === "challenges.cloudflare.com"
+        ) {
+          matched = true;
+          return;
+        }
+      } catch {
+        /* ignore relative or malformed URLs */
+      }
+    }
+  });
+  return matched;
+}
+
 /**
  * Inspects if response was intercepted or challenged by edge perimeter WAF
  */
@@ -264,7 +291,9 @@ export function isResponseBlocked(
   const isChallenge =
     lowerHtml.includes("just a moment...") ||
     lowerHtml.includes("cf-chl-bypass") ||
-    lowerHtml.includes("challenges.cloudflare.com") ||
+    lowerHtml.includes("__cf_chl_opt") ||
+    lowerHtml.includes("/cdn-cgi/challenge-platform/") ||
+    hasCloudflareChallengeUrl(html) ||
     lowerHtml.includes("enable javascript and cookies to continue") ||
     lowerHtml.includes("pardon our interruption") ||
     lowerHtml.includes("verify you are human") ||
@@ -313,27 +342,50 @@ export async function inspectSslCertificate(hostname: string, port = 443): Promi
   }
 
   return new Promise((resolve) => {
+    let settled = false;
+    let socket: tls.TLSSocket | null = null;
+
+    const finish = (result: SslCertDetails) => {
+      if (settled) return;
+      settled = true;
+      clearTimeout(timer);
+      if (socket && !socket.destroyed) {
+        socket.destroy();
+      }
+      resolve(result);
+    };
+
     const timer = setTimeout(() => {
-      resolve({ valid: false, error: "SSL TLS connection timed out" });
+      finish({ valid: false, error: "SSL TLS connection timed out" });
     }, 7000);
 
     try {
-      const socket = tls.connect(
+      socket = tls.connect(
         {
           host: hostname,
           port,
           servername: hostname,
-          rejectUnauthorized: false,
+          rejectUnauthorized: true,
         },
         () => {
-          clearTimeout(timer);
+          if (!socket) {
+            return finish({ valid: false, error: "TLS socket unavailable" });
+          }
+          if (!socket.authorized) {
+            return finish({
+              valid: false,
+              error: socket.authorizationError
+                ? String(socket.authorizationError)
+                : "TLS certificate verification failed",
+            });
+          }
+
           const cert = socket.getPeerCertificate();
           const cipher = socket.getCipher();
           const protocol = socket.getProtocol();
 
           if (!cert || !Object.keys(cert).length) {
-            socket.destroy();
-            return resolve({ valid: false, error: "No SSL peer certificate presented" });
+            return finish({ valid: false, error: "No SSL peer certificate presented" });
           }
 
           const validFrom = cert.valid_from;
@@ -356,9 +408,8 @@ export async function inspectSslCertificate(hostname: string, port = 443): Promi
               : String(cert.subject);
           const subjectStr = Array.isArray(rawSubject) ? rawSubject.join(", ") : String(rawSubject);
 
-          socket.destroy();
-          resolve({
-            valid: daysRemaining > 0,
+          finish({
+            valid: daysRemaining > 0 && socket.authorized,
             issuer: issuerStr,
             subject: subjectStr,
             validFrom,
@@ -371,14 +422,11 @@ export async function inspectSslCertificate(hostname: string, port = 443): Promi
       );
 
       socket.on("error", (err) => {
-        clearTimeout(timer);
-        socket.destroy();
-        resolve({ valid: false, error: err.message });
+        finish({ valid: false, error: err.message });
       });
     } catch (err: unknown) {
-      clearTimeout(timer);
       const msg = err instanceof Error ? err.message : String(err);
-      resolve({ valid: false, error: msg });
+      finish({ valid: false, error: msg });
     }
   });
 }

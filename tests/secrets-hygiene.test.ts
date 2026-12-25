@@ -306,4 +306,61 @@ describe("Live scanner security controls", () => {
       assert.equal(result.ok, false);
     }
   });
+
+  it("validates country origin and Cloudflare URLs via strict URL hostname parsing (no substring bypasses)", async () => {
+    const { detectDomainOriginCountry } = await import("../src/lib/country-origin");
+    assert.equal(detectDomainOriginCountry("https://gov.uk").jurisdictionCode, "GB");
+    assert.equal(detectDomainOriginCountry("https://bbc.co.uk").jurisdictionCode, "GB");
+    assert.equal(detectDomainOriginCountry("https://evil.com/co.uk").jurisdictionCode, "GLOBAL");
+    assert.equal(
+      detectDomainOriginCountry("https://bbc.co.uk.attacker.com").jurisdictionCode,
+      "GLOBAL",
+    );
+    assert.equal(detectDomainOriginCountry("javascript:alert('co.uk')").jurisdictionCode, "GLOBAL");
+
+    const { isResponseBlocked } = await import("../src/lib/network-recon.server");
+    const legitimateChallenge = isResponseBlocked(
+      200,
+      `<html><head></head><body>${"x".repeat(1300)}<script src="https://challenges.cloudflare.com/turnstile/v0/api.js"></script></body></html>`,
+      {},
+    );
+    assert.equal(legitimateChallenge.isBlocked, true);
+    assert.equal(legitimateChallenge.isWafBlocked, true);
+
+    const spoofedQuery = isResponseBlocked(
+      200,
+      `<html><head></head><body>${"x".repeat(1300)}<a href="https://evil.com/?q=challenges.cloudflare.com">test</a></body></html>`,
+      {},
+    );
+    assert.equal(spoofedQuery.isBlocked, false);
+  });
+
+  it("enforces strict TLS certificate validation and Cheerio HTML parsing in server scanners", () => {
+    const reconServer = fs.readFileSync(
+      path.join(ROOT, "src/lib/network-recon.server.ts"),
+      "utf-8",
+    );
+    assert.ok(
+      reconServer.includes("rejectUnauthorized: true"),
+      "TLS inspector must enforce rejectUnauthorized: true",
+    );
+    assert.ok(
+      !reconServer.includes("rejectUnauthorized: false"),
+      "TLS inspector must never disable certificate verification",
+    );
+    assert.ok(
+      !reconServer.includes("NODE_TLS_REJECT_UNAUTHORIZED"),
+      "TLS inspector must never override NODE_TLS_REJECT_UNAUTHORIZED",
+    );
+
+    const auditServer = fs.readFileSync(path.join(ROOT, "src/lib/audit.server.ts"), "utf-8");
+    assert.ok(
+      auditServer.includes('import * as cheerio from "cheerio";'),
+      "audit.server.ts must use Cheerio DOM parser instead of HTML regex stripping",
+    );
+    assert.ok(
+      !auditServer.includes("<script[\\s\\S]*?<\\/script>"),
+      "audit.server.ts must not strip <script> tags with regex",
+    );
+  });
 });

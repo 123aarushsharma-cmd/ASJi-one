@@ -22,6 +22,35 @@ export function detectBusinessLocation(
   return detectDomainOriginCountry(domain, reportOrigin);
 }
 
+function extractNormalizedHostname(domainOrUrl: string): string {
+  const trimmed = domainOrUrl.trim();
+  if (!trimmed) return "";
+
+  const hasExplicitScheme =
+    trimmed.includes("://") || /^(?:javascript|data|vbscript|file|mailto|tel):/i.test(trimmed);
+  const candidate = hasExplicitScheme ? trimmed : `https://${trimmed}`;
+
+  try {
+    const parsed = new URL(candidate);
+    if (parsed.protocol !== "http:" && parsed.protocol !== "https:") {
+      return "";
+    }
+    return parsed.hostname.toLowerCase().replace(/\.+$/, "");
+  } catch {
+    return "";
+  }
+}
+
+function hasHostSuffix(hostname: string, suffix: string): boolean {
+  if (!hostname) return false;
+  const cleanSuffix = suffix.toLowerCase().replace(/^\.+/, "");
+  return hostname === cleanSuffix || hostname.endsWith(`.${cleanSuffix}`);
+}
+
+function hasAnyHostSuffix(hostname: string, suffixes: readonly string[]): boolean {
+  return suffixes.some((suffix) => hasHostSuffix(hostname, suffix));
+}
+
 /**
  * Detects origin registered country from TLD, domain string, or report metadata.
  */
@@ -33,10 +62,7 @@ export function detectDomainOriginCountry(
   flag: string;
   jurisdictionCode: string;
 } {
-  const clean = domain
-    .toLowerCase()
-    .trim()
-    .replace(/^https?:\/\//, "");
+  const hostname = extractNormalizedHostname(domain);
 
   if (reportOrigin && reportOrigin.trim().length > 1 && !/unknown|global/i.test(reportOrigin)) {
     const ro = reportOrigin.toLowerCase();
@@ -92,107 +118,73 @@ export function detectDomainOriginCountry(
       return { countryName: "Brazil", flag: "[BR]", jurisdictionCode: "BR" };
   }
 
-  // TLD and domain patterns
+  // Strict TLD and validated hostname checks
   if (
-    clean.endsWith(".in") ||
-    clean.includes(".co.in") ||
-    clean.includes(".gov.in") ||
-    clean.includes(".ac.in") ||
-    clean.includes(".org.in") ||
-    clean.includes(".net.in") ||
-    /india|delhi|mumbai|jaipur|bangalore|pune|bharat/i.test(clean)
+    hasAnyHostSuffix(hostname, ["in", "co.in", "gov.in", "ac.in", "org.in", "net.in"]) ||
+    /india|delhi|mumbai|jaipur|bangalore|pune|bharat/i.test(hostname)
   ) {
     return { countryName: "India", flag: "[IN]", jurisdictionCode: "IN" };
   }
   if (
-    clean.endsWith(".ae") ||
-    clean.includes(".co.ae") ||
-    clean.includes(".gov.ae") ||
-    clean.endsWith(".dubai") ||
-    clean.endsWith(".abudhabi") ||
-    /dubai|emirates|abudhabi|uae/i.test(clean)
+    hasAnyHostSuffix(hostname, ["ae", "co.ae", "gov.ae", "dubai", "abudhabi"]) ||
+    /dubai|emirates|abudhabi|uae/i.test(hostname)
   ) {
     return { countryName: "United Arab Emirates", flag: "[AE]", jurisdictionCode: "AE" };
   }
   if (
-    clean.endsWith(".sa") ||
-    clean.includes(".com.sa") ||
-    clean.includes(".gov.sa") ||
-    clean.includes(".med.sa") ||
-    /saudi|riyadh|jeddah|aramco/i.test(clean)
+    hasAnyHostSuffix(hostname, ["sa", "com.sa", "gov.sa", "med.sa"]) ||
+    /saudi|riyadh|jeddah|aramco/i.test(hostname)
   ) {
     return { countryName: "Saudi Arabia", flag: "[SA]", jurisdictionCode: "SA" };
   }
   if (
-    clean.endsWith(".sg") ||
-    clean.includes(".com.sg") ||
-    clean.includes(".edu.sg") ||
-    clean.includes(".gov.sg") ||
-    /singapore/i.test(clean)
+    hasAnyHostSuffix(hostname, ["sg", "com.sg", "edu.sg", "gov.sg"]) ||
+    /singapore/i.test(hostname)
   ) {
     return { countryName: "Singapore", flag: "[SG]", jurisdictionCode: "SG" };
   }
   if (
-    clean.endsWith(".uk") ||
-    clean.includes(".co.uk") ||
-    clean.includes(".gov.uk") ||
-    clean.includes(".org.uk") ||
-    /london|britain/i.test(clean)
+    hasAnyHostSuffix(hostname, ["uk", "co.uk", "gov.uk", "org.uk"]) ||
+    /london|britain/i.test(hostname)
   ) {
     return { countryName: "United Kingdom", flag: "[UK]", jurisdictionCode: "GB" };
   }
   if (
-    clean.endsWith(".eu") ||
-    clean.endsWith(".de") ||
-    clean.endsWith(".fr") ||
-    clean.endsWith(".it") ||
-    clean.endsWith(".es") ||
-    clean.endsWith(".nl") ||
-    clean.endsWith(".be") ||
-    clean.endsWith(".se") ||
-    clean.endsWith(".pl") ||
-    clean.endsWith(".at") ||
-    clean.endsWith(".ie")
+    hasAnyHostSuffix(hostname, ["eu", "de", "fr", "it", "es", "nl", "be", "se", "pl", "at", "ie"])
   ) {
     return { countryName: "European Union", flag: "[EU]", jurisdictionCode: "EU" };
   }
-  if (clean.endsWith(".us") || clean.endsWith(".gov") || clean.endsWith(".mil")) {
+  if (hasAnyHostSuffix(hostname, ["us", "gov", "mil"])) {
     return { countryName: "United States", flag: "[US]", jurisdictionCode: "US" };
   }
   if (
-    clean.endsWith(".ng") ||
-    clean.includes(".com.ng") ||
-    clean.includes(".gov.ng") ||
-    clean.includes(".org.ng") ||
-    clean.includes(".edu.ng") ||
-    /nigeria|lagos|abuja/i.test(clean)
+    hasAnyHostSuffix(hostname, ["ng", "com.ng", "gov.ng", "org.ng", "edu.ng"]) ||
+    /nigeria|lagos|abuja/i.test(hostname)
   ) {
     return { countryName: "Nigeria", flag: "[NG]", jurisdictionCode: "NG" };
   }
   if (
-    clean.endsWith(".za") ||
-    clean.includes(".co.za") ||
-    clean.includes(".gov.za") ||
-    /southafrica|pretoria|johannesburg|capetown/i.test(clean)
+    hasAnyHostSuffix(hostname, ["za", "co.za", "gov.za"]) ||
+    /southafrica|pretoria|johannesburg|capetown/i.test(hostname)
   ) {
     return { countryName: "South Africa", flag: "[ZA]", jurisdictionCode: "ZA" };
   }
-  if (clean.endsWith(".jp") || clean.includes(".co.jp") || /tokyo|japan/i.test(clean)) {
+  if (hasAnyHostSuffix(hostname, ["jp", "co.jp"]) || /tokyo|japan/i.test(hostname)) {
     return { countryName: "Japan", flag: "[JP]", jurisdictionCode: "JP" };
   }
-  if (clean.endsWith(".kr") || clean.includes(".co.kr") || /seoul|korea/i.test(clean)) {
+  if (hasAnyHostSuffix(hostname, ["kr", "co.kr"]) || /seoul|korea/i.test(hostname)) {
     return { countryName: "South Korea", flag: "[KR]", jurisdictionCode: "KR" };
   }
-  if (clean.endsWith(".ch") || /switzerland|geneva|zurich/i.test(clean)) {
+  if (hasHostSuffix(hostname, "ch") || /switzerland|geneva|zurich/i.test(hostname)) {
     return { countryName: "Switzerland", flag: "[CH]", jurisdictionCode: "CH" };
   }
-  if (clean.endsWith(".ca") || clean.includes(".gc.ca") || /canada|toronto|ottawa/i.test(clean)) {
+  if (hasAnyHostSuffix(hostname, ["ca", "gc.ca"]) || /canada|toronto|ottawa/i.test(hostname)) {
     return { countryName: "Canada", flag: "[CA]", jurisdictionCode: "CA" };
   }
-  if (clean.endsWith(".au") || clean.includes(".com.au") || /australia|sydney/i.test(clean)) {
+  if (hasAnyHostSuffix(hostname, ["au", "com.au"]) || /australia|sydney/i.test(hostname)) {
     return { countryName: "Australia", flag: "[AU]", jurisdictionCode: "AU" };
   }
-  if (clean.endsWith(".br") || clean.includes(".com.br") || /brasil|brazil|saopaulo/i.test(clean)) {
+  if (hasAnyHostSuffix(hostname, ["br", "com.br"]) || /brasil|brazil|saopaulo/i.test(hostname)) {
     return { countryName: "Brazil", flag: "[BR]", jurisdictionCode: "BR" };
   }
 

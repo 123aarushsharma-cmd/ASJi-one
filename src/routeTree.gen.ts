@@ -10,7 +10,13 @@
 
 import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
+import { Route as AboutRouteImport } from './routes/about'
 import { Route as AdminRouteImport } from './routes/admin'
+import { Route as AdrRouteImport } from './routes/adr'
+import { Route as AtlasRouteImport } from './routes/atlas'
+import { Route as CoreintegraRouteImport } from './routes/coreintegra'
+import { Route as PolitechRouteImport } from './routes/politech'
+import { Route as PricingRouteImport } from './routes/pricing'
 import { Route as PrivacyRouteImport } from './routes/privacy'
 import { Route as SitemapDotxmlRouteImport } from './routes/sitemap[.]xml'
 import { Route as TermsRouteImport } from './routes/terms'
@@ -21,15 +27,48 @@ import { Route as LegalPrivacyRouteImport } from './routes/legal/privacy'
 import { Route as LegalRefundsRouteImport } from './routes/legal/refunds'
 import { Route as LegalSecurityRouteImport } from './routes/legal/security'
 import { Route as LegalTermsRouteImport } from './routes/legal/terms'
+import { Route as ApiAdrBundleRouteImport } from './routes/api/adr/bundle'
+import { Route as ApiAdrClauseScanRouteImport } from './routes/api/adr/clause-scan'
+import { Route as ApiAdrOdrPacketRouteImport } from './routes/api/adr/odr-packet'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
   path: '/',
   getParentRoute: () => rootRouteImport,
 } as any)
+const AboutRoute = AboutRouteImport.update({
+  id: '/about',
+  path: '/about',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const AdminRoute = AdminRouteImport.update({
   id: '/admin',
   path: '/admin',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const AdrRoute = AdrRouteImport.update({
+  id: '/adr',
+  path: '/adr',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const AtlasRoute = AtlasRouteImport.update({
+  id: '/atlas',
+  path: '/atlas',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const CoreintegraRoute = CoreintegraRouteImport.update({
+  id: '/coreintegra',
+  path: '/coreintegra',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const PolitechRoute = PolitechRouteImport.update({
+  id: '/politech',
+  path: '/politech',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const PricingRoute = PricingRouteImport.update({
+  id: '/pricing',
+  path: '/pricing',
   getParentRoute: () => rootRouteImport,
 } as any)
 const PrivacyRoute = PrivacyRouteImport.update({
@@ -82,10 +121,31 @@ const LegalTermsRoute = LegalTermsRouteImport.update({
   path: '/legal/terms',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiAdrBundleRoute = ApiAdrBundleRouteImport.update({
+  id: '/api/adr/bundle',
+  path: '/api/adr/bundle',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiAdrClauseScanRoute = ApiAdrClauseScanRouteImport.update({
+  id: '/api/adr/clause-scan',
+  path: '/api/adr/clause-scan',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiAdrOdrPacketRoute = ApiAdrOdrPacketRouteImport.update({
+  id: '/api/adr/odr-packet',
+  path: '/api/adr/odr-packet',
+  getParentRoute: () => rootRouteImport,
+} as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
+  '/about': typeof AboutRoute
   '/admin': typeof AdminRoute
+  '/adr': typeof AdrRoute
+  '/atlas': typeof AtlasRoute
+  '/coreintegra': typeof CoreintegraRoute
+  '/politech': typeof PolitechRoute
+  '/pricing': typeof PricingRoute
   '/privacy': typeof PrivacyRoute
   '/sitemap.xml': typeof SitemapDotxmlRoute
   '/terms': typeof TermsRoute
@@ -96,10 +156,19 @@ export interface FileRoutesByFullPath {
   '/legal/refunds': typeof LegalRefundsRoute
   '/legal/security': typeof LegalSecurityRoute
   '/legal/terms': typeof LegalTermsRoute
+  '/api/adr/bundle': typeof ApiAdrBundleRoute
+  '/api/adr/clause-scan': typeof ApiAdrClauseScanRoute
+  '/api/adr/odr-packet': typeof ApiAdrOdrPacketRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
+  '/about': typeof AboutRoute
   '/admin': typeof AdminRoute
+  '/adr': typeof AdrRoute
+  '/atlas': typeof AtlasRoute
+  '/coreintegra': typeof CoreintegraRoute
+  '/politech': typeof PolitechRoute
+  '/pricing': typeof PricingRoute
   '/privacy': typeof PrivacyRoute
   '/sitemap.xml': typeof SitemapDotxmlRoute
   '/terms': typeof TermsRoute
@@ -110,11 +179,20 @@ export interface FileRoutesByTo {
   '/legal/refunds': typeof LegalRefundsRoute
   '/legal/security': typeof LegalSecurityRoute
   '/legal/terms': typeof LegalTermsRoute
+  '/api/adr/bundle': typeof ApiAdrBundleRoute
+  '/api/adr/clause-scan': typeof ApiAdrClauseScanRoute
+  '/api/adr/odr-packet': typeof ApiAdrOdrPacketRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
+  '/about': typeof AboutRoute
   '/admin': typeof AdminRoute
+  '/adr': typeof AdrRoute
+  '/atlas': typeof AtlasRoute
+  '/coreintegra': typeof CoreintegraRoute
+  '/politech': typeof PolitechRoute
+  '/pricing': typeof PricingRoute
   '/privacy': typeof PrivacyRoute
   '/sitemap.xml': typeof SitemapDotxmlRoute
   '/terms': typeof TermsRoute
@@ -125,12 +203,21 @@ export interface FileRoutesById {
   '/legal/refunds': typeof LegalRefundsRoute
   '/legal/security': typeof LegalSecurityRoute
   '/legal/terms': typeof LegalTermsRoute
+  '/api/adr/bundle': typeof ApiAdrBundleRoute
+  '/api/adr/clause-scan': typeof ApiAdrClauseScanRoute
+  '/api/adr/odr-packet': typeof ApiAdrOdrPacketRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
   fullPaths:
     | '/'
+    | '/about'
     | '/admin'
+    | '/adr'
+    | '/atlas'
+    | '/coreintegra'
+    | '/politech'
+    | '/pricing'
     | '/privacy'
     | '/sitemap.xml'
     | '/terms'
@@ -141,10 +228,19 @@ export interface FileRouteTypes {
     | '/legal/refunds'
     | '/legal/security'
     | '/legal/terms'
+    | '/api/adr/bundle'
+    | '/api/adr/clause-scan'
+    | '/api/adr/odr-packet'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
+    | '/about'
     | '/admin'
+    | '/adr'
+    | '/atlas'
+    | '/coreintegra'
+    | '/politech'
+    | '/pricing'
     | '/privacy'
     | '/sitemap.xml'
     | '/terms'
@@ -155,10 +251,19 @@ export interface FileRouteTypes {
     | '/legal/refunds'
     | '/legal/security'
     | '/legal/terms'
+    | '/api/adr/bundle'
+    | '/api/adr/clause-scan'
+    | '/api/adr/odr-packet'
   id:
     | '__root__'
     | '/'
+    | '/about'
     | '/admin'
+    | '/adr'
+    | '/atlas'
+    | '/coreintegra'
+    | '/politech'
+    | '/pricing'
     | '/privacy'
     | '/sitemap.xml'
     | '/terms'
@@ -169,11 +274,20 @@ export interface FileRouteTypes {
     | '/legal/refunds'
     | '/legal/security'
     | '/legal/terms'
+    | '/api/adr/bundle'
+    | '/api/adr/clause-scan'
+    | '/api/adr/odr-packet'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
+  AboutRoute: typeof AboutRoute
   AdminRoute: typeof AdminRoute
+  AdrRoute: typeof AdrRoute
+  AtlasRoute: typeof AtlasRoute
+  CoreintegraRoute: typeof CoreintegraRoute
+  PolitechRoute: typeof PolitechRoute
+  PricingRoute: typeof PricingRoute
   PrivacyRoute: typeof PrivacyRoute
   SitemapDotxmlRoute: typeof SitemapDotxmlRoute
   TermsRoute: typeof TermsRoute
@@ -184,6 +298,9 @@ export interface RootRouteChildren {
   LegalRefundsRoute: typeof LegalRefundsRoute
   LegalSecurityRoute: typeof LegalSecurityRoute
   LegalTermsRoute: typeof LegalTermsRoute
+  ApiAdrBundleRoute: typeof ApiAdrBundleRoute
+  ApiAdrClauseScanRoute: typeof ApiAdrClauseScanRoute
+  ApiAdrOdrPacketRoute: typeof ApiAdrOdrPacketRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -195,11 +312,53 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof IndexRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/about': {
+      id: '/about'
+      path: '/about'
+      fullPath: '/about'
+      preLoaderRoute: typeof AboutRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/admin': {
       id: '/admin'
       path: '/admin'
       fullPath: '/admin'
       preLoaderRoute: typeof AdminRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/adr': {
+      id: '/adr'
+      path: '/adr'
+      fullPath: '/adr'
+      preLoaderRoute: typeof AdrRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/atlas': {
+      id: '/atlas'
+      path: '/atlas'
+      fullPath: '/atlas'
+      preLoaderRoute: typeof AtlasRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/coreintegra': {
+      id: '/coreintegra'
+      path: '/coreintegra'
+      fullPath: '/coreintegra'
+      preLoaderRoute: typeof CoreintegraRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/politech': {
+      id: '/politech'
+      path: '/politech'
+      fullPath: '/politech'
+      preLoaderRoute: typeof PolitechRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/pricing': {
+      id: '/pricing'
+      path: '/pricing'
+      fullPath: '/pricing'
+      preLoaderRoute: typeof PricingRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/privacy': {
@@ -272,12 +431,39 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof LegalTermsRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/adr/bundle': {
+      id: '/api/adr/bundle'
+      path: '/api/adr/bundle'
+      fullPath: '/api/adr/bundle'
+      preLoaderRoute: typeof ApiAdrBundleRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/adr/clause-scan': {
+      id: '/api/adr/clause-scan'
+      path: '/api/adr/clause-scan'
+      fullPath: '/api/adr/clause-scan'
+      preLoaderRoute: typeof ApiAdrClauseScanRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/adr/odr-packet': {
+      id: '/api/adr/odr-packet'
+      path: '/api/adr/odr-packet'
+      fullPath: '/api/adr/odr-packet'
+      preLoaderRoute: typeof ApiAdrOdrPacketRouteImport
+      parentRoute: typeof rootRouteImport
+    }
   }
 }
 
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
+  AboutRoute: AboutRoute,
   AdminRoute: AdminRoute,
+  AdrRoute: AdrRoute,
+  AtlasRoute: AtlasRoute,
+  CoreintegraRoute: CoreintegraRoute,
+  PolitechRoute: PolitechRoute,
+  PricingRoute: PricingRoute,
   PrivacyRoute: PrivacyRoute,
   SitemapDotxmlRoute: SitemapDotxmlRoute,
   TermsRoute: TermsRoute,
@@ -288,6 +474,9 @@ const rootRouteChildren: RootRouteChildren = {
   LegalRefundsRoute: LegalRefundsRoute,
   LegalSecurityRoute: LegalSecurityRoute,
   LegalTermsRoute: LegalTermsRoute,
+  ApiAdrBundleRoute: ApiAdrBundleRoute,
+  ApiAdrClauseScanRoute: ApiAdrClauseScanRoute,
+  ApiAdrOdrPacketRoute: ApiAdrOdrPacketRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)

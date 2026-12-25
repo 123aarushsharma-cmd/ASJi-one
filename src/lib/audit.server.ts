@@ -13,6 +13,7 @@ import {
   type DnsSecurityDetails,
   type HygieneProbeResult,
 } from "./network-recon.server";
+import * as cheerio from "cheerio";
 import { sanitizePlainText } from "./security.server";
 import { evaluateAllChecks } from "./checks-runner";
 
@@ -235,22 +236,21 @@ const CMP_SIGNATURES: CmpSignature[] = [
     name: "WordPress Complianz / Borlabs CMP",
     isStandardCmp: true,
   },
-  {
-    pattern:
-      /class=["'][^"']*(?:cookie-banner|cookie-consent|cookie-notice)[^"']*["']|id=["'][^"']*(?:cookie-banner|cookie-consent)[^"']*["']/i,
-    name: "Custom Proprietary Cookie Banner",
-    isStandardCmp: false,
-  },
 ];
 
-function textBetween(html: string, re: RegExp): string {
-  const m = html.match(re);
-  return m ? m[1].trim().replace(/\s+/g, " ").slice(0, 300) : "";
+function isSafeXmlNamespaceHost(hostname: string): boolean {
+  const host = hostname.toLowerCase().replace(/\.+$/, "");
+  return (
+    host === "w3.org" ||
+    host.endsWith(".w3.org") ||
+    host === "schemas.microsoft.com" ||
+    host.endsWith(".schemas.microsoft.com")
+  );
 }
 
 /**
- * Deterministically analyzes live HTML DOM for third-party scripts, CMP banners,
- * policy links, mixed content, and form inputs.
+ * Deterministically analyzes live HTML DOM using a full HTML parser (Cheerio)
+ * for third-party scripts, CMP banners, policy links, mixed content, and form inputs.
  */
 function inspectHtmlForensics(
   html: string,
@@ -268,31 +268,37 @@ function inspectHtmlForensics(
   mixedContentUrls: string[];
   thirdPartyHosts: string[];
   formsCollectingData: string[];
+  metaCsp: string | null;
+  title: string;
+  metaDescription: string;
+  htmlLang: string;
 } {
+  const $ = cheerio.load(html);
   const detectedScripts: DetectedScriptItem[] = [];
   const scriptSeen = new Set<string>();
   const thirdPartyHosts = new Set<string>();
+  const scriptSourcesAndInline: string[] = [];
 
-  // 1. Scan <script> tags for external sources and inline forensics
-  const scriptTagRegex = /<script\b([^>]*)>([\s\S]*?)<\/script>/gi;
-  for (const match of html.matchAll(scriptTagRegex)) {
-    const attrs = match[1] || "";
-    const inlineContent = match[2] || "";
-
-    const srcMatch = attrs.match(/src=["']([^"']+)["']/i);
-    const scriptSrc = srcMatch ? srcMatch[1].trim() : "";
+  // 1. Scan <script> tags via Cheerio DOM for external sources and inline forensics
+  $("script").each((_, el) => {
+    const scriptSrc = ($(el).attr("src") || "").trim();
+    const inlineContent = $(el).text() || "";
 
     if (scriptSrc) {
+      scriptSourcesAndInline.push(scriptSrc);
       try {
         const parsedUrl = new URL(scriptSrc, targetOrigin);
-        if (parsedUrl.hostname && parsedUrl.hostname !== targetHost) {
+        if (
+          (parsedUrl.protocol === "http:" || parsedUrl.protocol === "https:") &&
+          parsedUrl.hostname &&
+          parsedUrl.hostname !== targetHost
+        ) {
           thirdPartyHosts.add(parsedUrl.hostname);
         }
       } catch {
         /* ignore invalid URL */
       }
 
-      // Check against known tracking signatures
       for (const sig of SCRIPT_SIGNATURES) {
         if (sig.pattern.test(scriptSrc) && !scriptSeen.has(sig.name)) {
           scriptSeen.add(sig.name);
@@ -305,7 +311,7 @@ function inspectHtmlForensics(
         }
       }
     } else if (inlineContent.length > 10) {
-      // Check inline script contents
+      scriptSourcesAndInline.push(inlineContent);
       for (const sig of SCRIPT_SIGNATURES) {
         if (sig.pattern.test(inlineContent) && !scriptSeen.has(sig.name)) {
           scriptSeen.add(sig.name);
@@ -318,57 +324,111 @@ function inspectHtmlForensics(
         }
       }
     }
-  }
+  });
 
-  // 2. Scan for Consent Management Platform (CMP)
+  // 2. Scan DOM elements & scripts for Consent Management Platform (CMP)
   let detectedCmp: DetectedCmpItem | null = null;
+  const domAttrCorpus = $("[id], [class], link[href]")
+    .toArray()
+    .map((el) =>
+      [$(el).attr("id") || "", $(el).attr("class") || "", $(el).attr("href") || ""].join(" "),
+    )
+    .join(" ");
+  const cmpCorpus = `${scriptSourcesAndInline.join(" ")} ${domAttrCorpus}`;
+
   for (const sig of CMP_SIGNATURES) {
-    if (sig.pattern.test(html)) {
-      const matchExcerpt = html.match(sig.pattern)?.[0] || sig.name;
+    const match = cmpCorpus.match(sig.pattern);
+    if (match) {
       detectedCmp = {
         name: sig.name,
-        evidence: `Matched DOM element/script: ${matchExcerpt.slice(0, 120)}`,
+        evidence: `Matched DOM element/script: ${match[0].slice(0, 120)}`,
         isStandardCmp: sig.isStandardCmp,
       };
       break;
     }
   }
 
-  // 3. Scan for Insecure Mixed Content (http:// on https site)
-  const mixedContentUrls: string[] = [];
-  const mixedContentSeen = new Set<string>();
-  const srcHrefRegex = /(?:src|href)=["'](http:\/\/[^"']+)["']/gi;
-  for (const m of html.matchAll(srcHrefRegex)) {
-    const rawUrl = m[1];
-    if (!rawUrl.includes("www.w3.org") && !rawUrl.includes("schemas.microsoft.com")) {
-      if (!mixedContentSeen.has(rawUrl)) {
-        mixedContentSeen.add(rawUrl);
-        mixedContentUrls.push(rawUrl.slice(0, 200));
+  if (!detectedCmp) {
+    const klaroEl = $("#klaro").first();
+    if (klaroEl.length > 0) {
+      detectedCmp = {
+        name: "Klaro Open-Source Consent Manager",
+        evidence: 'Matched DOM element/script: id="klaro"',
+        isStandardCmp: true,
+      };
+    } else {
+      const customBanner = $("[class], [id]")
+        .toArray()
+        .find((el) => {
+          const cls = ($(el).attr("class") || "").toLowerCase();
+          const id = ($(el).attr("id") || "").toLowerCase();
+          return (
+            cls.includes("cookie-banner") ||
+            cls.includes("cookie-consent") ||
+            cls.includes("cookie-notice") ||
+            id.includes("cookie-banner") ||
+            id.includes("cookie-consent")
+          );
+        });
+      if (customBanner) {
+        const matchedAttr =
+          $(customBanner).attr("id") || $(customBanner).attr("class") || "cookie-banner";
+        detectedCmp = {
+          name: "Custom Proprietary Cookie Banner",
+          evidence: `Matched DOM element/script: ${matchedAttr.slice(0, 120)}`,
+          isStandardCmp: false,
+        };
       }
     }
   }
 
-  // 4. Scan <a> tags for Privacy, Cookie, Terms, and Grievance disclosures
+  // 3. Scan for Insecure Mixed Content (http:// URLs) with strict URL hostname parsing
+  const mixedContentUrls: string[] = [];
+  const mixedContentSeen = new Set<string>();
+  $("[src], [href]").each((_, el) => {
+    for (const attr of ["src", "href"] as const) {
+      const rawUrl = ($(el).attr(attr) || "").trim();
+      if (!rawUrl) continue;
+      try {
+        const parsed = new URL(rawUrl);
+        if (parsed.protocol === "http:" && !isSafeXmlNamespaceHost(parsed.hostname)) {
+          const normalized = parsed.toString();
+          if (!mixedContentSeen.has(normalized)) {
+            mixedContentSeen.add(normalized);
+            mixedContentUrls.push(normalized.slice(0, 200));
+          }
+        }
+      } catch {
+        /* ignore relative or malformed URLs */
+      }
+    }
+  });
+
+  // 4. Scan <a> tags for Privacy, Cookie, Terms, and Grievance disclosures with strict protocol allowlist
   const policyDisclosures: PolicyDisclosuresItem = {};
   const policyLinks: string[] = [];
-  const anchorRegex = /<a\b[^>]*href=["']([^"']+)["'][^>]*>([\s\S]*?)<\/a>/gi;
 
-  for (const m of html.matchAll(anchorRegex)) {
-    const rawHref = m[1].trim();
-    if (rawHref.startsWith("#") || rawHref.startsWith("javascript:")) continue;
+  $("a[href]").each((_, el) => {
+    const rawHref = ($(el).attr("href") || "").trim();
+    if (!rawHref || rawHref.startsWith("#")) return;
 
-    const anchorText = m[2]
-      .replace(/<[^>]+>/g, " ")
-      .replace(/\s+/g, " ")
-      .trim();
-
-    let absoluteUrl = rawHref;
+    let parsedHref: URL;
     try {
-      absoluteUrl = new URL(rawHref, targetOrigin).toString();
+      parsedHref = new URL(rawHref, targetOrigin);
     } catch {
-      /* ignore */
+      return;
     }
 
+    if (
+      parsedHref.protocol !== "http:" &&
+      parsedHref.protocol !== "https:" &&
+      parsedHref.protocol !== "mailto:"
+    ) {
+      return;
+    }
+
+    const absoluteUrl = parsedHref.toString();
+    const anchorText = $(el).text().replace(/\s+/g, " ").trim();
     const combinedStr = `${anchorText} ${rawHref}`.toLowerCase();
 
     // Privacy Policy
@@ -414,15 +474,15 @@ function inspectHtmlForensics(
       policyDisclosures.grievanceText = anchorText || "Grievance Officer / DPO";
       policyLinks.push(`${anchorText || "Grievance Officer"} → ${absoluteUrl}`);
     }
-  }
+  });
 
-  // Fallback check: inspect visible HTML text for DPO / Grievance Officer / privacy contact
+  // 5. Extract visible DOM text cleanly via Cheerio (removing script/style/noscript/template nodes)
+  const $plainDoc = cheerio.load(html);
+  $plainDoc("script, style, noscript, template").remove();
+  const plainText = $plainDoc.text().replace(/\s+/g, " ").trim();
+
+  // Fallback check: inspect visible DOM text for DPO / Grievance Officer / privacy contact
   if (!policyDisclosures.grievanceContact) {
-    const plainText = html
-      .replace(/<script[\s\S]*?<\/script>/gi, " ")
-      .replace(/<style[\s\S]*?<\/style>/gi, " ")
-      .replace(/<[^>]+>/g, " ")
-      .replace(/\s+/g, " ");
     const dpoMatch = plainText.match(
       /(?:grievance(?:\s+redressal)?\s+officer|data\s+protection\s+officer|nodal\s+officer|privacy\s+officer|[a-z0-9._%+-]*(?:dpo|grievance|privacy)@[a-z0-9.-]+\.[a-z]{2,})/i,
     );
@@ -432,26 +492,50 @@ function inspectHtmlForensics(
     }
   }
 
-  // 5. PoliTech Signals: Political Ad/Publisher Disclosure & Pre-Checked Consent Boxes
-  const plainDomText = html
-    .replace(/<script[\s\S]*?<\/script>/gi, " ")
-    .replace(/<style[\s\S]*?<\/style>/gi, " ")
-    .replace(/<[^>]+>/g, " ");
+  // 6. PoliTech Signals: Political Ad/Publisher Disclosure & Pre-Checked Consent Boxes
   const hasPoliticalAdDisclosure =
     /\b(?:paid\s+for\s+by|authorized\s+by|authorised\s+by|printed\s+and\s+published\s+by|publisher\s+imprint|campaign\s+committee|treasurer|electoral\s+disclosure)\b/i.test(
-      plainDomText,
+      plainText,
     );
-  const preCheckedConsentMatch =
-    /<input\b(?=[^>]*type=["']checkbox["'])(?=[^>]*\bchecked\b)[^>]*>/i.test(html);
+  const preCheckedConsentMatch = $("input")
+    .toArray()
+    .some(
+      (el) =>
+        ($(el).attr("type") || "").trim().toLowerCase() === "checkbox" &&
+        $(el).attr("checked") !== undefined,
+    );
 
-  // 6. Scan form input fields
+  // 7. Scan form input fields
+  const TRACKED_INPUT_TYPES = new Set(["email", "password", "tel", "text", "number"]);
   const formsCollectingData: string[] = [];
-  const formInputRegex = /<input\b[^>]+type=["'](email|password|tel|text|number)["'][^>]*>/gi;
-  for (const m of html.matchAll(formInputRegex)) {
-    const tag = m[0].slice(0, 160);
-    const nameMatch = tag.match(/name=["']([^"']+)["']/i);
-    formsCollectingData.push(`${m[1]}${nameMatch ? ` (${nameMatch[1]})` : ""}`);
-  }
+  $("input").each((_, el) => {
+    const inputType = ($(el).attr("type") || "").trim().toLowerCase();
+    if (!TRACKED_INPUT_TYPES.has(inputType)) return;
+    const inputName = ($(el).attr("name") || "").trim().slice(0, 80);
+    formsCollectingData.push(`${inputType}${inputName ? ` (${inputName})` : ""}`);
+  });
+
+  // 8. Extract document metadata cleanly via Cheerio
+  const metaCsp =
+    $("meta[http-equiv]")
+      .toArray()
+      .map((el) => ({
+        equiv: ($(el).attr("http-equiv") || "").trim().toLowerCase(),
+        content: ($(el).attr("content") || "").trim(),
+      }))
+      .find((m) => m.equiv === "content-security-policy")?.content || null;
+
+  const title = $("title").first().text().replace(/\s+/g, " ").trim().slice(0, 300);
+  const metaDescription = (
+    $("meta[name]")
+      .toArray()
+      .map((el) => ({
+        name: ($(el).attr("name") || "").trim().toLowerCase(),
+        content: ($(el).attr("content") || "").replace(/\s+/g, " ").trim(),
+      }))
+      .find((m) => m.name === "description")?.content || ""
+  ).slice(0, 300);
+  const htmlLang = ($("html").first().attr("lang") || "").trim().slice(0, 24);
 
   return {
     detectedScripts,
@@ -465,6 +549,10 @@ function inspectHtmlForensics(
     mixedContentUrls: mixedContentUrls.slice(0, 20),
     thirdPartyHosts: [...thirdPartyHosts].slice(0, 50),
     formsCollectingData: [...new Set(formsCollectingData)].slice(0, 20),
+    metaCsp,
+    title,
+    metaDescription,
+    htmlLang,
   };
 }
 
@@ -628,10 +716,7 @@ export async function gatherSiteEvidence(rawUrl: string): Promise<SiteEvidence> 
     discoveredPolicyUrls.push(forensics.policyDisclosures.privacyPolicyUrl);
   }
 
-  const metaCspMatch = finalHtml.match(
-    /<meta[^>]+http-equiv=["']Content-Security-Policy["'][^>]+content=["']([^"']*)["']/i,
-  );
-  const metaCsp = metaCspMatch ? metaCspMatch[1] : null;
+  const metaCsp = forensics.metaCsp;
 
   const allowOrigin = finalHeaders["access-control-allow-origin"] || "Not set";
   const allowCredentials = finalHeaders["access-control-allow-credentials"] || "Not set";
@@ -650,18 +735,9 @@ export async function gatherSiteEvidence(rawUrl: string): Promise<SiteEvidence> 
     securityHeaders,
     setCookiePreConsent: finalSetCookiePreConsent.slice(0, 40),
     cookieFlagAnalysis: cookieFlagAnalysis.slice(0, 40),
-    title: sanitizePlainText(
-      textBetween(finalHtml, /<title[^>]*>([\s\S]*?)<\/title>/i) || target.hostname,
-      200,
-    ),
-    metaDescription: sanitizePlainText(
-      textBetween(finalHtml, /<meta[^>]+name=["']description["'][^>]+content=["']([^"']*)["']/i),
-      400,
-    ),
-    htmlLang: sanitizePlainText(
-      textBetween(finalHtml, /<html[^>]+lang=["']([^"']+)["']/i) || "en",
-      24,
-    ),
+    title: sanitizePlainText(forensics.title || target.hostname, 200),
+    metaDescription: sanitizePlainText(forensics.metaDescription, 400),
+    htmlLang: sanitizePlainText(forensics.htmlLang || "en", 24),
     thirdPartyHosts: forensics.thirdPartyHosts,
     trackerSignals,
     consentSignals,
