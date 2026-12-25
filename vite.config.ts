@@ -12,7 +12,7 @@ export default defineConfig({
       sourcemap: false,
     },
     optimizeDeps: {
-      entries: ["src/router.tsx", "src/routes/**/*.tsx"],
+      entries: ["src/client.tsx", "src/router.tsx", "src/routes/**/*.tsx"],
       holdUntilCrawlEnd: true,
       include: [
         "react",
@@ -49,6 +49,14 @@ export default defineConfig({
     server: {
       host: "0.0.0.0",
       port: 3000,
+      warmup: {
+        clientFiles: [
+          "./src/client.tsx",
+          "./src/router.tsx",
+          "./src/routes/__root.tsx",
+          "./src/routes/index.tsx",
+        ],
+      },
       fs: {
         deny: [
           ".env",
