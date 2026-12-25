@@ -1,11 +1,13 @@
 import React from "react";
-import { Mail, Phone, Linkedin, ExternalLink, Globe, Scale, UserCheck } from "lucide-react";
+import { Link } from "@tanstack/react-router";
+import { Mail, Phone, Linkedin, ExternalLink, Scale, UserCheck, ShieldCheck } from "lucide-react";
 import { LEGAL, LEGAL_PAGES, openGrievancePortalModal } from "@/lib/legal";
 import { openCookiePreferencesModal } from "@/components/CookieConsent";
 import { ASJiBrandLockup } from "@/components/ASJiBrandLockup";
 
 interface FooterProps {
   onOpenLegalModal?: (title: string, content: string) => void;
+  safeHarborDisclaimer?: string;
 }
 
 const LEGAL_CONTENTS: Record<string, { title: string; content: string }> = {
@@ -109,7 +111,7 @@ Contact: mailto:${LEGAL.contactEmail}
 Expires: 2027-12-31T23:59:59.000Z
 Preferred-Languages: en, hi
 Canonical: https://asjione.com/.well-known/security.txt
-Policy: https://www.asji.online
+Policy: https://asjione.com/legal/security
 
 1. HARDENED ARCHITECTURE
 ASJi One enforces strict input sanitization, SSRF private-IP filtering, referrer policy (strict-origin-when-cross-origin), HTTPS transport security, and Firebase Firestore least-privilege rules.
@@ -133,7 +135,7 @@ For formal statutory notices or legal process inquiries, contact ${LEGAL.grievan
   },
 };
 
-export function Footer({ onOpenLegalModal }: FooterProps) {
+export function Footer({ onOpenLegalModal, safeHarborDisclaimer }: FooterProps) {
   const handleLegalClick = (e: React.MouseEvent, to: string) => {
     if (onOpenLegalModal && LEGAL_CONTENTS[to]) {
       e.preventDefault();
@@ -142,90 +144,83 @@ export function Footer({ onOpenLegalModal }: FooterProps) {
   };
 
   return (
-    <footer className="mt-8 border-t border-[#262932] bg-[#0D0E11] pt-10 pb-24 lg:pb-10 text-center text-xs text-zinc-400">
-      <div className="max-w-[1440px] mx-auto px-6 lg:px-12">
+    <footer className="relative mt-10 border-t border-[#C59B27]/22 bg-[#07090E]/75 backdrop-blur-lg pt-12 pb-24 md:pb-12 text-center text-xs text-zinc-400">
+      <div
+        aria-hidden="true"
+        className="pointer-events-none absolute inset-x-0 top-0 h-px bg-gradient-to-r from-transparent via-[#C59B27]/45 to-transparent"
+      />
+      <div className="max-w-[1440px] mx-auto px-4 sm:px-6 lg:px-12">
         {/* Global Footer Brand Column & Firm Positioning Header */}
-        <div className="mb-8 flex flex-col items-center text-center gap-3">
+        <div className="mb-9 flex flex-col items-center text-center gap-3">
           <ASJiBrandLockup size="footer" idSuffix="footer_lockup" />
           <div className="space-y-1">
             <p className="font-display text-sm sm:text-base font-bold text-[#FAF8F5]">
               {LEGAL.legalEntity}
             </p>
-            <p className="font-mono text-[11px] text-[#C9A227]">{LEGAL.positioning}</p>
+            <p className="font-mono text-[11px] text-[#C59B27]">{LEGAL.positioning}</p>
           </div>
         </div>
 
         {/* Contact & Verified Legal-Tech Channels Grid */}
-        <div className="mb-10 grid gap-6 rounded-xl border border-[#262932] bg-[#15171C] p-6 sm:grid-cols-2 lg:grid-cols-3 text-left">
+        <div className="glass-surface mb-8 grid grid-cols-1 gap-5 p-5 sm:p-7 md:grid-cols-2 lg:grid-cols-3 text-left">
           {/* Official Email Block */}
-          <div className="flex items-start gap-3.5">
-            <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg border border-[#262932] bg-[#0D0E11] text-[#C9A227]">
+          <div className="flex items-start gap-3.5 min-w-0">
+            <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg border border-[#C59B27]/25 bg-[#07090E]/80 text-[#C59B27]">
               <Mail className="h-4 w-4" />
             </div>
-            <div>
+            <div className="min-w-0">
               <p className="text-[11px] font-mono font-semibold uppercase tracking-wider text-zinc-400">
-                Official Compliance Desk
+                Compliance Desk Email
               </p>
               <a
                 href={`mailto:${LEGAL.contactEmail}`}
-                className="mt-0.5 inline-flex items-center gap-1.5 font-sans text-sm font-semibold text-[#FAF8F5] transition-colors hover:text-[#C9A227]"
+                className="mt-0.5 inline-flex items-center gap-1.5 font-sans text-sm font-semibold text-[#FAF8F5] transition-colors hover:text-[#C59B27] break-words"
               >
                 {LEGAL.contactEmail}
               </a>
-              <p className="mt-0.5 text-[11px] text-zinc-500">
+              <p className="mt-0.5 text-[11px] text-zinc-400">
                 Data privacy audits, cyber law &amp; remediation support
               </p>
             </div>
           </div>
 
           {/* Direct Telephone Block */}
-          <div className="flex items-start gap-3.5">
-            <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg border border-[#262932] bg-[#0D0E11] text-[#C9A227]">
+          <div className="flex items-start gap-3.5 min-w-0">
+            <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg border border-[#C59B27]/25 bg-[#07090E]/80 text-[#C59B27]">
               <Phone className="h-4 w-4" />
             </div>
-            <div>
+            <div className="min-w-0">
               <p className="text-[11px] font-mono font-semibold uppercase tracking-wider text-zinc-400">
                 Direct Telephone · Jaipur, India
               </p>
-              <div className="mt-0.5 flex flex-wrap gap-x-3 gap-y-1 font-mono text-sm font-semibold text-[#FAF8F5] tabular-nums">
+              <div className="mt-1 flex flex-col sm:flex-row sm:flex-wrap gap-x-3 gap-y-1 font-mono text-sm font-semibold text-[#FAF8F5] tabular-nums">
                 {LEGAL.phoneNumbers.map((phone, idx) => (
                   <a
                     key={idx}
                     href={`tel:${phone.replace(/\s+/g, "")}`}
-                    className="transition-colors hover:text-[#C9A227]"
+                    className="transition-colors hover:text-[#C59B27]"
                   >
                     {phone}
                   </a>
                 ))}
               </div>
-              <p className="mt-0.5 text-[11px] text-zinc-500">Mon - Sat · 9:00 AM - 7:00 PM IST</p>
+              <p className="mt-1 text-[11px] text-zinc-400">Mon - Sat · 9:00 AM - 7:00 PM IST</p>
             </div>
           </div>
 
-          {/* Verified Portal & LinkedIn Profiles Block */}
-          <div className="flex flex-col justify-center sm:col-span-2 lg:col-span-1">
-            <p className="mb-2 text-[11px] font-mono font-semibold uppercase tracking-wider text-zinc-400">
-              Verified Portal &amp; LinkedIn
+          {/* Verified Channels & LinkedIn Profiles Block */}
+          <div className="flex flex-col justify-center md:col-span-2 lg:col-span-1">
+            <p className="mb-2.5 text-[11px] font-mono font-semibold uppercase tracking-wider text-zinc-400">
+              Verified Profiles &amp; Governance
             </p>
-            <div className="flex flex-wrap items-center gap-2">
-              <a
-                href={LEGAL.website.url}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="btn-gold inline-flex items-center gap-2 rounded-lg px-3.5 py-2 text-xs font-mono font-bold whitespace-nowrap"
-              >
-                <Globe className="h-3.5 w-3.5" />
-                <span>www.asji.online</span>
-                <ExternalLink className="h-3 w-3" />
-              </a>
-
+            <div className="grid grid-cols-1 gap-2 sm:flex sm:flex-wrap sm:items-center">
               <a
                 href={LEGAL.linkedin.url}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="inline-flex items-center gap-1.5 rounded-lg border border-[#262932] bg-[#0D0E11] px-3 py-2 text-xs font-medium text-zinc-200 transition-colors hover:border-[#C9A227] hover:text-[#C9A227] whitespace-nowrap"
+                className="inline-flex min-h-[38px] items-center justify-center sm:justify-start gap-1.5 rounded-lg border border-[#C59B27]/24 bg-[#07090E]/80 px-3 py-2 text-xs font-medium text-zinc-200 transition-colors hover:border-[#C59B27] hover:text-[#C59B27] whitespace-nowrap"
               >
-                <Linkedin className="h-3.5 w-3.5 text-[#C9A227]" />
+                <Linkedin className="h-3.5 w-3.5 text-[#C59B27]" />
                 <span>ASJi Firm</span>
                 <ExternalLink className="h-3 w-3 opacity-60" />
               </a>
@@ -234,53 +229,84 @@ export function Footer({ onOpenLegalModal }: FooterProps) {
                 href={LEGAL.founderLinkedin.url}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="inline-flex items-center gap-1.5 rounded-lg border border-[#262932] bg-[#0D0E11] px-3 py-2 text-xs font-medium text-zinc-200 transition-colors hover:border-[#C9A227] hover:text-[#C9A227] whitespace-nowrap"
+                className="inline-flex min-h-[38px] items-center justify-center sm:justify-start gap-1.5 rounded-lg border border-[#C59B27]/24 bg-[#07090E]/80 px-3 py-2 text-xs font-medium text-zinc-200 transition-colors hover:border-[#C59B27] hover:text-[#C59B27] whitespace-nowrap"
               >
-                <UserCheck className="h-3.5 w-3.5 text-[#C9A227]" />
+                <UserCheck className="h-3.5 w-3.5 text-[#C59B27]" />
                 <span>Arush Sharma</span>
                 <ExternalLink className="h-3 w-3 opacity-60" />
+              </a>
+
+              <a
+                href="/adr"
+                className="inline-flex min-h-[38px] items-center justify-center sm:justify-start gap-1.5 rounded-lg border border-[#C59B27]/45 bg-[#07090E]/80 px-3 py-2 text-xs font-mono font-semibold text-[#DFB842] transition-colors hover:border-[#DFB842] hover:bg-[#C59B27]/12 whitespace-nowrap"
+              >
+                <Scale className="h-3.5 w-3.5" />
+                <span>ADR Suite</span>
               </a>
             </div>
           </div>
         </div>
 
-        {/* Institutional Legal Portal & Interactive Self-Compliance Actions */}
-        <div className="mb-6 flex flex-wrap items-center justify-center gap-3">
-          <a
-            href={LEGAL.website.url}
-            target="_blank"
-            rel="noopener noreferrer"
-            className="inline-flex items-center gap-2.5 rounded-lg border border-[#262932] bg-[#15171C] px-4 py-2.5 text-xs font-mono text-zinc-200 transition-colors hover:border-[#C9A227]"
-          >
-            <Scale className="h-3.5 w-3.5 text-[#C9A227]" />
-            <span>ASJi Official Legal Portal:</span>
-            <span className="font-semibold text-[#C9A227] underline underline-offset-4">
-              www.asji.online
-            </span>
-            <ExternalLink className="h-3.5 w-3.5 text-[#C9A227]" />
-          </a>
-
+        {/* Institutional Self-Compliance & Data Principal Actions */}
+        <div className="mb-8 grid grid-cols-1 gap-3 md:flex md:flex-wrap md:items-center md:justify-center">
           <button
             type="button"
             onClick={() => openGrievancePortalModal("Grievance")}
-            className="inline-flex items-center gap-2 rounded-lg border border-[#C9A227]/45 bg-[#15171C] px-4 py-2.5 text-xs font-mono font-semibold text-[#C9A227] transition-colors hover:border-[#C9A227] hover:bg-[#C9A227]/10 cursor-pointer"
+            className="btn-gold inline-flex min-h-[42px] w-full md:w-auto items-center justify-center gap-2 rounded-lg px-4 py-2 text-xs font-mono font-bold transition-colors cursor-pointer"
           >
-            <UserCheck className="h-3.5 w-3.5" />
+            <UserCheck className="h-3.5 w-3.5 shrink-0" />
             <span>Data Principal &amp; Grievance Portal (DPDP Sec. 13)</span>
           </button>
+
+          <button
+            type="button"
+            onClick={() => openCookiePreferencesModal()}
+            className="inline-flex min-h-[42px] w-full md:w-auto items-center justify-center gap-2 rounded-lg border border-[#C59B27]/45 bg-[#10141E]/80 px-4 py-2 text-xs font-mono font-semibold text-[#DFB842] transition-colors hover:border-[#DFB842] hover:bg-[#C59B27]/12 cursor-pointer"
+          >
+            <ShieldCheck className="h-3.5 w-3.5 shrink-0" />
+            <span>Consent &amp; Cookie Preferences</span>
+          </button>
         </div>
+
+        {/* Platform Modules & Reference Navigation */}
+        <nav
+          aria-label="Platform modules navigation"
+          className="mx-auto mb-6 grid max-w-5xl grid-cols-1 gap-2.5 text-xs font-sans text-zinc-300 md:flex md:flex-wrap md:justify-center md:gap-x-6 md:gap-y-2"
+        >
+          <Link to="/" className="py-1 hover:text-[#DFB842] transition-colors">
+            Scanner
+          </Link>
+          <Link to="/atlas" className="py-1 hover:text-[#DFB842] transition-colors">
+            Laws Atlas
+          </Link>
+          <Link to="/politech" className="py-1 hover:text-[#DFB842] transition-colors">
+            PoliTech
+          </Link>
+          <Link to="/coreintegra" className="py-1 hover:text-[#DFB842] transition-colors">
+            CoreIntegra PRO
+          </Link>
+          <Link to="/adr" className="py-1 hover:text-[#DFB842] transition-colors">
+            ADR Suite
+          </Link>
+          <Link to="/pricing" className="py-1 hover:text-[#DFB842] transition-colors">
+            Pricing
+          </Link>
+          <Link to="/about" className="py-1 hover:text-[#DFB842] transition-colors">
+            About
+          </Link>
+        </nav>
 
         {/* Legal Pages Navigation */}
         <nav
           aria-label="Legal documentation navigation"
-          className="mx-auto flex max-w-5xl flex-wrap justify-center gap-x-5 gap-y-2 text-xs text-zinc-400"
+          className="mx-auto grid max-w-5xl grid-cols-1 gap-2.5 border-t border-white/[0.06] pt-5 text-xs text-zinc-400 md:flex md:flex-wrap md:justify-center md:gap-x-5 md:gap-y-2"
         >
           {LEGAL_PAGES.map((p) => (
             <a
               key={p.to}
               href={p.to}
               onClick={(e) => handleLegalClick(e, p.to)}
-              className="transition-colors hover:text-[#C9A227] cursor-pointer"
+              className="py-1 transition-colors hover:text-[#C59B27] cursor-pointer"
             >
               {p.label}
             </a>
@@ -288,19 +314,38 @@ export function Footer({ onOpenLegalModal }: FooterProps) {
           <button
             type="button"
             onClick={() => openCookiePreferencesModal()}
-            className="font-semibold text-[#C9A227] transition-colors hover:text-[#FAF8F5] underline underline-offset-2 cursor-pointer"
+            className="py-1 font-semibold text-[#C59B27] transition-colors hover:text-[#FAF8F5] underline underline-offset-2 cursor-pointer"
           >
             Consent Preferences
           </button>
         </nav>
 
+        <div className="glass-surface mx-auto mt-7 mb-5 max-w-4xl px-5 py-4 text-left space-y-2">
+          <div className="flex items-center gap-2 font-mono text-[11px] font-bold uppercase tracking-wider text-[#DFB842]">
+            <Scale className="h-3.5 w-3.5 shrink-0" />
+            <span>Statutory Safe Harbor &amp; Practice Scope</span>
+          </div>
+          <p className="text-xs leading-relaxed text-zinc-300 font-sans">
+            ASJi Web and Legal Solution provides legal-tech software, compliance engineering, and
+            research automation; formal legal opinions, statutory sign-offs, and court/arbitral
+            representation are executed exclusively through independent em-panelled enrolled
+            advocates.
+          </p>
+          {safeHarborDisclaimer && (
+            <p className="text-[11px] leading-relaxed text-zinc-400 font-sans border-t border-[#C59B27]/20 pt-2">
+              {safeHarborDisclaimer}
+            </p>
+          )}
+        </div>
+
         {/* Legal Disclaimer */}
-        <p className="mx-auto mt-5 max-w-2xl px-5 text-[11px] leading-relaxed text-zinc-500">
-          ASJi One reports provide deterministic technical assessments of publicly observable web
-          signals across 15 sovereign privacy mandates. Grievance &amp; privacy inquiries:{" "}
+        <p className="mx-auto mt-5 max-w-2xl px-2 text-[11px] leading-relaxed text-zinc-500">
+          ASJi One reports provide rule-based technical observations of publicly observable web
+          signals across 15 global privacy frameworks and do not constitute formal legal advice.
+          Grievance &amp; privacy inquiries:{" "}
           <a
             href={`mailto:${LEGAL.contactEmail}`}
-            className="underline text-zinc-300 hover:text-[#C9A227]"
+            className="underline text-zinc-300 hover:text-[#C59B27]"
           >
             {LEGAL.contactEmail}
           </a>

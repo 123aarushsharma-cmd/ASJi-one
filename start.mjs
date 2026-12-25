@@ -25,6 +25,10 @@ if (targetPath) {
       const server = http.createServer((req, res) => {
         handler(req, res);
       });
+      server.headersTimeout = 10_000;
+      server.requestTimeout = 30_000;
+      server.keepAliveTimeout = 5_000;
+      server.maxHeadersCount = 64;
       server.listen(PORT, HOST, () => {
         console.log(`[ASJi Server] Serving on http://${HOST}:${PORT}`);
       });
@@ -46,7 +50,7 @@ if (targetPath) {
 function runPreviewFallback() {
   const child = spawn("npx", ["vite", "preview", "--host", HOST, "--port", String(PORT)], {
     stdio: "inherit",
-    shell: true,
+    shell: false,
   });
   child.on("exit", (code) => process.exit(code ?? 0));
 }

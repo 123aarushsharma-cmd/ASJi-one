@@ -13,6 +13,12 @@ import {
 } from "lucide-react";
 import { toast } from "sonner";
 import { SpecularCard } from "@/components/SpecularCard";
+import {
+  HeroEntrance,
+  RevealSection,
+  StaggerGrid,
+  StaggerItem,
+} from "@/components/MotionPrimitives";
 
 interface PoliTechPageProps {
   onOpenUnlockModal: (tier?: string) => void;
@@ -36,7 +42,7 @@ export function PoliTechPage({ onOpenUnlockModal, isUnlocked = false }: PoliTech
     },
     ta: {
       title: "சட்டபூர்வமான அரசியல் பிரச்சார வாக்காளர் அறிவிப்பு",
-      body: `پرداணம் செய்யப்பட்ட அரசியல் விளம்பரம் மற்றும் வாக்காளர் தரவு ஒப்புதல் அறிவிப்பு\nபிரச்சார குழு: ${candidateName}\nஅதிகாரப்பூர்வ முகவரி: https://${campaignDomain}\n\n1. சேகரிப்பின் நோக்கம்: வாக்காளர் பதிவு சரிபார்ப்பு, தேர்தல் கருத்துக் கணிப்பு பகுப்பாய்வு மற்றும் தன்னார்வலர்களைத் திரட்டுதல்.\n2. விளம்பர வெளிப்பாடு: ${candidateName} பொருளாளரால் நிதியளிக்கப்பட்டு அங்கீகரிக்கப்பட்டது.\n3. குறைகளை நிவர்த்தி செய்தல்: hello@asjione.com.`,
+      body: `கட்டணம் செலுத்தப்பட்ட அரசியல் விளம்பரம் மற்றும் வாக்காளர் தரவு ஒப்புதல் அறிவிப்பு\nபிரச்சார குழு: ${candidateName}\nஅதிகாரப்பூர்வ முகவரி: https://${campaignDomain}\n\n1. சேகரிப்பின் நோக்கம்: வாக்காளர் பதிவு சரிபார்ப்பு, தேர்தல் கருத்துக் கணிப்பு பகுப்பாய்வு மற்றும் தன்னார்வலர்களைத் திரட்டுதல்.\n2. விளம்பர வெளிப்பாடு: ${candidateName} பொருளாளரால் நிதியளிக்கப்பட்டு அங்கீகரிக்கப்பட்டது.\n3. குறைகளை நிவர்த்தி செய்தல்: hello@asjione.com.`,
     },
     bn: {
       title: "আইনি রাজনৈতিক প্রচারণা ভোটার বিজ্ঞপ্তি এবং বিজ্ঞাপন প্রকাশ",
@@ -69,20 +75,20 @@ export function PoliTechPage({ onOpenUnlockModal, isUnlocked = false }: PoliTech
   };
 
   return (
-    <div className="w-full max-w-[1440px] mx-auto px-4 sm:px-6 lg:px-12 py-12 space-y-12">
+    <div className="w-full max-w-[1440px] mx-auto px-4 sm:px-6 lg:px-12 py-10 pb-24 md:pb-16 space-y-12">
       {/* Header */}
-      <div className="border-b border-[#262932] pb-8 flex flex-col md:flex-row md:items-end justify-between gap-6">
+      <HeroEntrance className="border-b border-[#C59B27]/20 pb-8 flex flex-col md:flex-row md:items-end justify-between gap-6">
         <div>
-          <div className="inline-flex items-center gap-2 rounded border border-[#C9A227]/40 bg-[#C9A227]/10 px-3 py-1 text-xs font-mono font-bold text-[#C9A227] mb-3">
-            <Scale className="h-4 w-4" /> POLITECH ELECTION COMPLIANCE SUITE
+          <div className="inline-flex items-center gap-2 font-mono text-xs font-bold tracking-[0.16em] text-[#C59B27] uppercase mb-3">
+            <Scale className="h-4 w-4" />
+            <span>PoliTech Election Compliance Suite</span>
           </div>
-          <h1 className="font-display text-3xl sm:text-4xl lg:text-5xl font-bold tracking-tight text-[#FAF8F5]">
-            Political Campaigns &amp; Electoral Data Defense
+          <h1 className="font-display font-bold tracking-tight text-[#FAF8F5]">
+            Political Campaigns &amp; Electoral Privacy Workflows
           </h1>
-          <p className="mt-2 text-sm sm:text-base text-muted-foreground font-sans max-w-2xl leading-relaxed">
-            Statutory voter data protection, mandatory "Paid For By" digital ad-disclosure
-            forensics, and multilingual consent charters designed for high-stakes political
-            campaigns and ballot committees.
+          <p className="mt-2 text-sm sm:text-base text-zinc-300 font-sans max-w-2xl leading-relaxed">
+            Draft baseline voter data notice templates, paid ad-disclosure snippets, and
+            multilingual consent notices for political campaigns and ballot committees.
           </p>
         </div>
 
@@ -94,51 +100,51 @@ export function PoliTechPage({ onOpenUnlockModal, isUnlocked = false }: PoliTech
           <Lock className="h-4 w-4" />
           <span>Unlock PoliTech Campaign Pack</span>
         </button>
-      </div>
+      </HeroEntrance>
 
       {/* Campaign Config Bar */}
-      <div className="rounded-xl border border-[#262932] bg-[#15171C] p-6 grid gap-4 md:grid-cols-2">
+      <RevealSection className="glass-surface p-6 grid gap-4 md:grid-cols-2">
         <div>
-          <label className="block text-xs font-mono text-muted-foreground mb-1.5">
+          <label className="block text-xs font-mono text-zinc-300 mb-1.5">
             Campaign Committee / Candidate Name
           </label>
           <input
             type="text"
             value={candidateName}
             onChange={(e) => setCandidateName(e.target.value)}
-            className="w-full rounded-lg border border-[#262932] bg-[#0D0E11] px-4 py-2.5 text-xs font-mono text-[#FAF8F5] focus:border-[#C9A227] outline-none"
+            className="glass-inset w-full px-4 py-2.5 text-xs font-mono text-[#FAF8F5] focus:border-[#C59B27] outline-none"
             placeholder="e.g. Committee to Elect Reform 2026"
           />
         </div>
         <div>
-          <label className="block text-xs font-mono text-muted-foreground mb-1.5">
+          <label className="block text-xs font-mono text-zinc-300 mb-1.5">
             Campaign Target Domain
           </label>
           <input
             type="text"
             value={campaignDomain}
             onChange={(e) => setCampaignDomain(e.target.value)}
-            className="w-full rounded-lg border border-[#262932] bg-[#0D0E11] px-4 py-2.5 text-xs font-mono text-[#FAF8F5] focus:border-[#C9A227] outline-none"
+            className="glass-inset w-full px-4 py-2.5 text-xs font-mono text-[#FAF8F5] focus:border-[#C59B27] outline-none"
             placeholder="e.g. reform2026.org"
           />
         </div>
-      </div>
+      </RevealSection>
 
       {/* Multilingual Notice Generator */}
-      <div className="surface-panel rounded-xl border border-[#262932] bg-[#15171C] p-6 sm:p-8 space-y-6">
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-[#262932] pb-4">
+      <RevealSection className="glass-surface p-6 sm:p-8 space-y-6">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-[#C59B27]/20 pb-4">
           <div>
             <h3 className="font-display text-xl font-bold text-[#FAF8F5] flex items-center gap-2">
-              <Globe className="h-5 w-5 text-[#C9A227]" /> Multilingual Voter Notice &amp; Ad
+              <Globe className="h-5 w-5 text-[#C59B27]" /> Multilingual Voter Notice &amp; Ad
               Disclosure Generator
             </h3>
-            <p className="text-xs font-mono text-muted-foreground">
-              Generate statutory electoral disclosures in English, Hindi, Tamil, Bengali, Marathi,
-              and Spanish.
+            <p className="text-xs font-mono text-zinc-400">
+              Prepare draft electoral disclosures in English, Hindi, Tamil, Bengali, Marathi, and
+              Spanish.
             </p>
           </div>
 
-          <div className="flex flex-wrap items-center gap-1.5 bg-[#0D0E11] p-1.5 rounded-lg border border-[#262932]">
+          <div className="glass-inset flex flex-wrap items-center gap-1.5 p-1.5">
             {[
               { id: "en", label: "English" },
               { id: "hi", label: "Hindi [HI]" },
@@ -238,49 +244,55 @@ export function PoliTechPage({ onOpenUnlockModal, isUnlocked = false }: PoliTech
             )}
           </div>
         </div>
-      </div>
+      </RevealSection>
 
       {/* Bento Grid Features */}
-      <div className="grid gap-6 grid-cols-1 md:grid-cols-2 lg:grid-cols-3">
-        <SpecularCard className="rounded-xl border border-[#262932] bg-[#15171C] p-6 space-y-3">
-          <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-[#C9A227]/10 border border-[#C9A227]/30 text-[#C9A227]">
-            <Shield className="h-5 w-5" />
-          </div>
-          <h3 className="font-display text-lg font-bold text-[#FAF8F5]">
-            Voter Ad-Tracker Forensics
-          </h3>
-          <p className="text-xs font-sans text-muted-foreground leading-relaxed">
-            Inspect Meta, Google, and TikTok election pixels embedded on candidate websites to
-            prevent unauthorized voter profiling and FEC/Electoral commission violations.
-          </p>
-        </SpecularCard>
+      <StaggerGrid className="grid gap-6 grid-cols-1 md:grid-cols-2 lg:grid-cols-3">
+        <StaggerItem>
+          <SpecularCard className="glass-surface h-full p-6 space-y-3">
+            <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-[#C59B27]/12 border border-[#C59B27]/35 text-[#C59B27]">
+              <Shield className="h-5 w-5" />
+            </div>
+            <h3 className="font-display text-lg font-bold text-[#FAF8F5]">
+              Campaign Ad-Tracker Detection
+            </h3>
+            <p className="text-xs font-sans text-zinc-300 leading-relaxed">
+              Detect Meta, Google, and TikTok third-party pixels on campaign websites to flag
+              undisclosed voter profiling risks early.
+            </p>
+          </SpecularCard>
+        </StaggerItem>
 
-        <SpecularCard className="rounded-xl border border-[#262932] bg-[#15171C] p-6 space-y-3">
-          <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-[#C9A227]/10 border border-[#C9A227]/30 text-[#C9A227]">
-            <Building2 className="h-5 w-5" />
-          </div>
-          <h3 className="font-display text-lg font-bold text-[#FAF8F5]">
-            "Paid For By" Disclosures
-          </h3>
-          <p className="text-xs font-sans text-muted-foreground leading-relaxed">
-            Mandatory footer HTML code snippets that automatically verify candidate committee
-            registration numbers and treasurer authorization strings.
-          </p>
-        </SpecularCard>
+        <StaggerItem>
+          <SpecularCard className="glass-surface h-full p-6 space-y-3">
+            <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-[#C59B27]/12 border border-[#C59B27]/35 text-[#C59B27]">
+              <Building2 className="h-5 w-5" />
+            </div>
+            <h3 className="font-display text-lg font-bold text-[#FAF8F5]">
+              &ldquo;Paid For By&rdquo; Disclosures
+            </h3>
+            <p className="text-xs font-sans text-zinc-300 leading-relaxed">
+              Structured footer HTML templates that display candidate committee registration details
+              and treasurer authorization notices.
+            </p>
+          </SpecularCard>
+        </StaggerItem>
 
-        <SpecularCard className="rounded-xl border border-[#262932] bg-[#15171C] p-6 space-y-3 md:col-span-2 lg:col-span-1">
-          <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-[#C9A227]/10 border border-[#C9A227]/30 text-[#C9A227]">
-            <ShieldCheck className="h-5 w-5" />
-          </div>
-          <h3 className="font-display text-lg font-bold text-[#FAF8F5]">
-            Campaign Vendor NDA Pack
-          </h3>
-          <p className="text-xs font-sans text-muted-foreground leading-relaxed">
-            Airtight confidentiality agreements for external canvassing software vendors, SMS
-            broadcast gateways, and telemarketing contractors.
-          </p>
-        </SpecularCard>
-      </div>
+        <StaggerItem className="md:col-span-2 lg:col-span-1">
+          <SpecularCard className="glass-surface h-full p-6 space-y-3">
+            <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-[#C59B27]/12 border border-[#C59B27]/35 text-[#C59B27]">
+              <ShieldCheck className="h-5 w-5" />
+            </div>
+            <h3 className="font-display text-lg font-bold text-[#FAF8F5]">
+              Campaign Vendor NDA Pack
+            </h3>
+            <p className="text-xs font-sans text-zinc-300 leading-relaxed">
+              Structured confidentiality agreement drafts for external canvassing software vendors,
+              SMS broadcast gateways, and outreach contractors.
+            </p>
+          </SpecularCard>
+        </StaggerItem>
+      </StaggerGrid>
     </div>
   );
 }

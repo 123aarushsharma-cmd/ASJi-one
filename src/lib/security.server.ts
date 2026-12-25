@@ -3,7 +3,91 @@ import net from "node:net";
 import fs from "node:fs";
 import path from "node:path";
 
-const MASTER_ADMIN_EMAILS = new Set(["123.aarushsharma@gmail.com", "hello@asjione.com"]);
+export const MASTER_ADMIN_EMAILS = new Set(["123.aarushsharma@gmail.com", "hello@asjione.com"]);
+
+export function isMasterAdminEmail(email?: string | null): boolean {
+  if (!email || typeof email !== "string") return false;
+  return MASTER_ADMIN_EMAILS.has(email.trim().toLowerCase());
+}
+
+export const PROTECTED_API_ALLOWLIST = new Set([
+  "/api/adr/bundle",
+  "/api/adr/clause-scan",
+  "/api/adr/odr-packet",
+]);
+
+export function isAllowlistedApiPath(pathname: string): boolean {
+  const normalized = pathname.length > 1 ? pathname.replace(/\/+$/, "") : pathname;
+  return PROTECTED_API_ALLOWLIST.has(normalized);
+}
+
+const TRUSTED_CORS_ORIGINS = new Set(["https://asjione.com", "https://www.asjione.com"]);
+
+/**
+ * Validates an Origin header against an explicit allowlist (same request host or
+ * canonical production origins). Never returns wildcard "*".
+ */
+export function resolveTrustedCorsOrigin(
+  originHeader: string | null,
+  requestUrl: URL,
+  forwardedHost?: string | null,
+): string | null {
+  if (!originHeader) return null;
+  let parsed: URL;
+  try {
+    parsed = new URL(originHeader);
+  } catch {
+    return null;
+  }
+  if (parsed.protocol !== "https:" && parsed.protocol !== "http:") {
+    return null;
+  }
+  const normalizedOrigin = parsed.origin.toLowerCase();
+  if (TRUSTED_CORS_ORIGINS.has(normalizedOrigin)) {
+    return parsed.origin;
+  }
+  const reqHost = (forwardedHost?.split(",")[0]?.trim() || requestUrl.host).toLowerCase();
+  if (parsed.host.toLowerCase() === reqHost) {
+    return parsed.origin;
+  }
+  return null;
+}
+
+export const DANGEROUS_OBJECT_KEYS = new Set(["__proto__", "constructor", "prototype"]);
+
+/**
+ * Recursively detects prototype-pollution property names in parsed JSON / user objects.
+ */
+export function hasDangerousObjectKey(value: unknown, maxDepth = 12): boolean {
+  if (!value || typeof value !== "object" || maxDepth <= 0) return false;
+  if (Array.isArray(value)) {
+    return value.some((item) => hasDangerousObjectKey(item, maxDepth - 1));
+  }
+  for (const key of Object.keys(value)) {
+    if (DANGEROUS_OBJECT_KEYS.has(key)) return true;
+    const child = (value as Record<string, unknown>)[key];
+    if (child && typeof child === "object" && hasDangerousObjectKey(child, maxDepth - 1)) {
+      return true;
+    }
+  }
+  return false;
+}
+
+/**
+ * Returns a safe copy of plain JSON data with __proto__, constructor, and prototype stripped.
+ */
+export function stripDangerousKeys<T>(value: T, maxDepth = 12): T {
+  if (!value || typeof value !== "object" || maxDepth <= 0) return value;
+  if (Array.isArray(value)) {
+    return value.map((item) => stripDangerousKeys(item, maxDepth - 1)) as unknown as T;
+  }
+  const out: Record<string, unknown> = Object.create(null);
+  for (const key of Object.keys(value)) {
+    if (DANGEROUS_OBJECT_KEYS.has(key)) continue;
+    out[key] = stripDangerousKeys((value as Record<string, unknown>)[key], maxDepth - 1);
+  }
+  return Object.assign({}, out) as T;
+}
 
 const BLOCKED_INTERNAL_SUFFIXES = [
   ".local",
@@ -132,21 +216,26 @@ export async function assertSafePublicHost(rawHostname: string): Promise<string>
     return host;
   }
 
+  let records: { address: string; family: number }[];
   try {
-    const records = await dns.lookup(host, { all: true, verbatim: true });
-    for (const rec of records) {
-      if (isPrivateOrReservedIp(rec.address)) {
-        throw new Error(
-          "SSRF Guard: Target hostname resolves to a private, loopback, or internal IP range.",
-        );
-      }
-    }
+    records = await dns.lookup(host, { all: true, verbatim: true });
   } catch (err) {
     if (err instanceof Error && err.message.startsWith("SSRF Guard:")) {
       throw err;
     }
-    // If local container DNS cannot resolve an external domain, DoH fallback handles it;
-    // literal private IPs & internal names were already blocked above.
+    throw new Error("SSRF Guard: Target hostname could not be resolved to a public IP address.");
+  }
+
+  if (!records.length) {
+    throw new Error("SSRF Guard: Target hostname did not resolve to any public IP address.");
+  }
+
+  for (const rec of records) {
+    if (isPrivateOrReservedIp(rec.address)) {
+      throw new Error(
+        "SSRF Guard: Target hostname resolves to a private, loopback, or internal IP range.",
+      );
+    }
   }
 
   return host;
@@ -254,13 +343,14 @@ export async function safeExternalFetch(
   const {
     method = "GET",
     headers = {},
-    timeoutMs = 12000,
+    timeoutMs = 8000,
     maxRedirects = 4,
     maxBytes = 2 * 1024 * 1024,
   } = options;
 
   let currentUrl = (await assertSafePublicUrl(initialUrl)).toString();
-  const deadline = Date.now() + timeoutMs;
+  const effectiveTimeoutMs = Math.max(1000, Math.min(timeoutMs, 8000));
+  const deadline = Date.now() + effectiveTimeoutMs;
 
   for (let hop = 0; hop <= maxRedirects; hop++) {
     const remainingMs = Math.max(1000, deadline - Date.now());
@@ -286,8 +376,22 @@ export async function safeExternalFetch(
         if (!location || hop === maxRedirects) {
           return { response: res, finalUrl: currentUrl };
         }
-        const nextUrl = new URL(location, currentUrl).toString();
-        currentUrl = (await assertSafePublicUrl(nextUrl)).toString();
+        const prevOrigin = new URL(currentUrl).origin;
+        const nextUrlObj = new URL(location, currentUrl);
+        if (nextUrlObj.origin !== prevOrigin) {
+          // Strip sensitive headers when redirecting across origins
+          for (const h of Object.keys(headers)) {
+            const lower = h.toLowerCase();
+            if (
+              lower === "authorization" ||
+              lower === "cookie" ||
+              lower === "proxy-authorization"
+            ) {
+              delete headers[h];
+            }
+          }
+        }
+        currentUrl = (await assertSafePublicUrl(nextUrlObj.toString())).toString();
         continue;
       }
 
@@ -350,35 +454,83 @@ export function checkRateLimit(
   };
 }
 
+// ============================================================================
+// IN-FLIGHT CONCURRENCY LIMITER (Resource Exhaustion Protection)
+// ============================================================================
+const activeSlots = new Map<string, number>();
+
+export function tryAcquireConcurrencySlot(key: string, maxConcurrent: number): boolean {
+  const current = activeSlots.get(key) ?? 0;
+  if (current >= maxConcurrent) return false;
+  activeSlots.set(key, current + 1);
+  return true;
+}
+
+export function releaseConcurrencySlot(key: string): void {
+  const current = activeSlots.get(key) ?? 0;
+  if (current <= 1) {
+    activeSlots.delete(key);
+  } else {
+    activeSlots.set(key, current - 1);
+  }
+}
+
 export function getClientIpFromRequest(request: Request): string {
+  // Respect explicit opt-out when running directly exposed without a reverse proxy
+  if (process.env.TRUST_PROXY === "false") {
+    return "direct-client";
+  }
+
+  const cfIp = request.headers.get("cf-connecting-ip")?.trim();
+  if (cfIp && cfIp.length <= 64 && net.isIP(cfIp)) return cfIp;
+
+  const realIp = request.headers.get("x-real-ip")?.trim();
+  if (realIp && realIp.length <= 64 && net.isIP(realIp)) return realIp;
+
   const xff = request.headers.get("x-forwarded-for");
   if (xff) {
-    const first = xff.split(",")[0]?.trim();
-    if (first && first.length <= 64) return first;
+    // Reject malformed/spoofed header strings; validate strictly with net.isIP()
+    const candidates = xff.split(",").map((part) => part.trim());
+    for (const candidate of candidates) {
+      if (candidate && candidate.length <= 64 && net.isIP(candidate)) {
+        return candidate;
+      }
+    }
   }
-  const realIp = request.headers.get("x-real-ip") || request.headers.get("cf-connecting-ip");
-  if (realIp && realIp.trim().length <= 64) return realIp.trim();
   return "local-client";
 }
 
 // ============================================================================
-// FIREBASE ID TOKEN VERIFICATION FOR PROTECTED ADMIN ENDPOINTS
+// FIREBASE ID TOKEN VERIFICATION & AUTHORIZATION (DENY-BY-DEFAULT)
 // ============================================================================
-let cachedFirebaseWebApiKey: string | null = null;
+export interface VerifiedFirebaseUser {
+  uid: string;
+  email: string;
+  emailVerified: boolean;
+}
 
-function getFirebaseWebApiKey(): string | null {
-  if (cachedFirebaseWebApiKey) return cachedFirebaseWebApiKey;
-  if (process.env.VITE_FIREBASE_API_KEY) {
-    cachedFirebaseWebApiKey = process.env.VITE_FIREBASE_API_KEY;
-    return cachedFirebaseWebApiKey;
-  }
+export function extractBearerToken(request: Request): string | null {
+  const authHeader = request.headers.get("authorization");
+  if (!authHeader || !/^Bearer\s+/i.test(authHeader)) return null;
+  const token = authHeader.replace(/^Bearer\s+/i, "").trim();
+  if (token.length < 20 || token.length > 4096) return null;
+  return token;
+}
+
+let cachedFirebaseConfig: { apiKey: string; projectId: string } | null = null;
+
+function getFirebasePublicConfig(): { apiKey: string; projectId: string } | null {
+  if (cachedFirebaseConfig) return cachedFirebaseConfig;
   try {
     const cfgPath = path.join(process.cwd(), "firebase-applet-config.json");
     if (fs.existsSync(cfgPath)) {
-      const parsed = JSON.parse(fs.readFileSync(cfgPath, "utf-8")) as { apiKey?: string };
-      if (parsed.apiKey) {
-        cachedFirebaseWebApiKey = parsed.apiKey;
-        return cachedFirebaseWebApiKey;
+      const parsed = JSON.parse(fs.readFileSync(cfgPath, "utf-8")) as {
+        apiKey?: string;
+        projectId?: string;
+      };
+      if (parsed.apiKey && parsed.projectId) {
+        cachedFirebaseConfig = { apiKey: parsed.apiKey, projectId: parsed.projectId };
+        return cachedFirebaseConfig;
       }
     }
   } catch {
@@ -387,24 +539,100 @@ function getFirebaseWebApiKey(): string | null {
   return null;
 }
 
-export async function verifyFirebaseAdminIdToken(
-  idToken?: string | null,
-): Promise<{ uid: string; email: string } | null> {
-  if (!idToken || typeof idToken !== "string" || idToken.length < 20 || idToken.length > 4096) {
+const ALLOWED_JWT_ALGS = new Set(["RS256"]);
+const BASE64URL_RE = /^[A-Za-z0-9_-]+$/;
+
+function decodeBase64UrlJson(segment: string): Record<string, unknown> | null {
+  if (!BASE64URL_RE.test(segment)) return null;
+  try {
+    const decoded = Buffer.from(segment, "base64url").toString("utf-8");
+    const parsed = JSON.parse(decoded) as unknown;
+    if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) return null;
+    if (hasDangerousObjectKey(parsed)) return null;
+    return parsed as Record<string, unknown>;
+  } catch {
     return null;
   }
-  const apiKey = getFirebaseWebApiKey();
-  if (!apiKey) return null;
+}
+
+/**
+ * Validates JWT structural header & claims BEFORE remote Google signature verification:
+ * enforces explicit RS256 algorithm allowlist, exact issuer, exact audience, exp, iat, and sub.
+ */
+export function validateFirebaseJwtClaims(
+  token: string,
+  expectedProjectId: string,
+  nowSec = Math.floor(Date.now() / 1000),
+): { sub: string; iss: string; aud: string; exp: number } | null {
+  const parts = token.split(".");
+  if (parts.length !== 3 || parts.some((p) => p.length === 0)) return null;
+
+  const header = decodeBase64UrlJson(parts[0]);
+  const payload = decodeBase64UrlJson(parts[1]);
+  if (!header || !payload) return null;
+
+  // Explicit signing algorithm allowlist — rejects "none", HS256, etc.
+  if (typeof header.alg !== "string" || !ALLOWED_JWT_ALGS.has(header.alg)) {
+    return null;
+  }
+  if (header.typ !== undefined && header.typ !== "JWT") {
+    return null;
+  }
+
+  const expectedIssuer = `https://securetoken.google.com/${expectedProjectId}`;
+  if (payload.iss !== expectedIssuer) return null;
+  if (payload.aud !== expectedProjectId) return null;
+  if (typeof payload.sub !== "string" || payload.sub.length < 1 || payload.sub.length > 128) {
+    return null;
+  }
+
+  const skewSec = 30;
+  if (typeof payload.exp !== "number" || !Number.isFinite(payload.exp)) return null;
+  if (payload.exp <= nowSec - skewSec) return null;
+
+  if (typeof payload.iat !== "number" || !Number.isFinite(payload.iat)) return null;
+  if (payload.iat > nowSec + skewSec) return null;
+
+  if (
+    payload.auth_time !== undefined &&
+    (typeof payload.auth_time !== "number" ||
+      !Number.isFinite(payload.auth_time) ||
+      payload.auth_time > nowSec + skewSec)
+  ) {
+    return null;
+  }
+
+  return {
+    sub: payload.sub,
+    iss: payload.iss,
+    aud: payload.aud,
+    exp: payload.exp,
+  };
+}
+
+export async function verifyFirebaseIdToken(
+  idToken?: string | null,
+): Promise<VerifiedFirebaseUser | null> {
+  if (!idToken || typeof idToken !== "string") return null;
+  const trimmed = idToken.trim();
+  if (trimmed.length < 20 || trimmed.length > 4096) return null;
+
+  const cfg = getFirebasePublicConfig();
+  if (!cfg) return null;
+
+  const claims = validateFirebaseJwtClaims(trimmed, cfg.projectId);
+  if (!claims) return null;
 
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), 5000);
   try {
     const res = await fetch(
-      `https://identitytoolkit.googleapis.com/v1/accounts:lookup?key=${encodeURIComponent(apiKey)}`,
+      `https://identitytoolkit.googleapis.com/v1/accounts:lookup?key=${encodeURIComponent(cfg.apiKey)}`,
       {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ idToken }),
+        body: JSON.stringify({ idToken: trimmed }),
+        redirect: "error",
         signal: controller.signal,
       },
     );
@@ -420,17 +648,46 @@ export async function verifyFirebaseAdminIdToken(
       }>;
     };
     const user = data.users?.[0];
-    if (!user || user.disabled || !user.email || !user.emailVerified || !user.localId) {
+    if (!user || user.disabled || !user.email || !user.localId || user.localId !== claims.sub) {
       return null;
     }
-    if (!MASTER_ADMIN_EMAILS.has(user.email.trim().toLowerCase())) {
-      return null;
-    }
-    return { uid: user.localId, email: user.email };
+    return {
+      uid: user.localId,
+      email: user.email,
+      emailVerified: user.emailVerified === true,
+    };
   } catch {
     clearTimeout(timer);
     return null;
   }
+}
+
+export async function verifyFirebaseAdminIdToken(
+  idToken?: string | null,
+): Promise<{ uid: string; email: string } | null> {
+  const verified = await verifyFirebaseIdToken(idToken);
+  if (!verified || !verified.emailVerified || !isMasterAdminEmail(verified.email)) {
+    return null;
+  }
+  return { uid: verified.uid, email: verified.email };
+}
+
+export type ApiAuthResult =
+  { ok: true; user: VerifiedFirebaseUser } | { ok: false; status: 401 | 403; error: string };
+
+export async function requireAdminApiRequest(request: Request): Promise<ApiAuthResult> {
+  const token = extractBearerToken(request);
+  if (!token) {
+    return { ok: false, status: 401, error: "Authentication required." };
+  }
+  const verified = await verifyFirebaseIdToken(token);
+  if (!verified) {
+    return { ok: false, status: 401, error: "Invalid or expired authentication token." };
+  }
+  if (!verified.emailVerified || !isMasterAdminEmail(verified.email)) {
+    return { ok: false, status: 403, error: "Insufficient permissions." };
+  }
+  return { ok: true, user: verified };
 }
 
 /**

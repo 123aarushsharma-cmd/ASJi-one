@@ -200,30 +200,35 @@ export function analyzeTargetLocalization(
       cleanTarget + " " + fullContent,
     );
 
+  const boundedContent = fullContent.slice(0, 200_000);
+  const boundedTarget = cleanTarget.slice(0, 2_048);
+  const escapeRegExp = (str: string) => str.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+
   const results: LanguageDetectionResult[] = LANGUAGE_CLUSTERS.map((lang) => {
     const matchedSignals: string[] = [];
 
     for (const kw of lang.anchorKeywords) {
-      if (fullContent.includes(kw.toLowerCase())) {
+      if (boundedContent.includes(kw.toLowerCase())) {
         matchedSignals.push(`Anchor text keyword matched: "${kw}"`);
       }
     }
 
     for (const pattern of lang.pathPatterns) {
-      if (pattern.test(fullContent) || pattern.test(cleanTarget)) {
+      if (pattern.test(boundedContent) || pattern.test(boundedTarget)) {
         matchedSignals.push(`URL path structure matched: ${pattern.source}`);
       }
     }
 
     for (const code of lang.hreflangCodes) {
-      const regex = new RegExp(`(hreflang|lang)=["']?${code}["']?`, "i");
-      if (regex.test(fullContent)) {
+      const safeCode = escapeRegExp(code.slice(0, 32));
+      const regex = new RegExp(`(hreflang|lang)=["']?${safeCode}["']?`, "i");
+      if (regex.test(boundedContent)) {
         matchedSignals.push(`HTML lang/hreflang tag found: "${code}"`);
       }
     }
 
     if (lang.code === "en") {
-      if (/privacy|terms|cookie|gdpr/i.test(fullContent) || !isIndiaTarget) {
+      if (/privacy|terms|cookie|gdpr/i.test(boundedContent) || !isIndiaTarget) {
         if (!matchedSignals.length) matchedSignals.push("Default English web baseline active");
       }
     }

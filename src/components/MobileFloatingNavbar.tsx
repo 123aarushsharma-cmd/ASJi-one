@@ -1,165 +1,121 @@
-import { useEffect, useState } from "react";
+import { Link, useLocation } from "@tanstack/react-router";
 import { motion } from "motion/react";
-import { Radar, Globe, Landmark, Crown, UserCheck } from "lucide-react";
+import { Radar, Globe, Scale, Layers, Gavel, Crown } from "lucide-react";
 
-type TabId = "scanner" | "atlas" | "politech" | "pricing" | "about";
-
-const DOCK_TABS: readonly {
-  id: TabId;
+const DOCK_ITEMS: readonly {
+  to: "/" | "/atlas" | "/politech" | "/coreintegra" | "/adr" | "/pricing";
   label: string;
   icon: typeof Radar;
 }[] = [
-  { id: "scanner", label: "Scan", icon: Radar },
-  { id: "atlas", label: "Atlas", icon: Globe },
-  { id: "politech", label: "PoliTech", icon: Landmark },
-  { id: "pricing", label: "Pricing", icon: Crown },
-  { id: "about", label: "Founder", icon: UserCheck },
+  { to: "/", label: "Scan", icon: Radar },
+  { to: "/atlas", label: "Atlas", icon: Globe },
+  { to: "/politech", label: "PoliTech", icon: Scale },
+  { to: "/coreintegra", label: "Core", icon: Layers },
+  { to: "/adr", label: "ADR", icon: Gavel },
+  { to: "/pricing", label: "Pricing", icon: Crown },
 ];
 
 export function MobileFloatingNavbar() {
-  const [activeTab, setActiveTab] = useState<TabId>("scanner");
+  const location = useLocation();
 
-  useEffect(() => {
-    const syncFromHash = () => {
-      if (typeof window === "undefined") return;
-      const hash = window.location.hash.replace("#", "") as TabId;
-      if (["scanner", "atlas", "politech", "pricing", "about"].includes(hash)) {
-        setActiveTab(hash);
-      }
-    };
-
-    const handleCustomTabEvent = (e: Event) => {
-      const custom = e as CustomEvent<TabId>;
-      if (
-        custom.detail &&
-        ["scanner", "atlas", "politech", "pricing", "about"].includes(custom.detail)
-      ) {
-        setActiveTab(custom.detail);
-      }
-    };
-
-    syncFromHash();
-    window.addEventListener("hashchange", syncFromHash);
-    window.addEventListener("asji:tab-change", handleCustomTabEvent);
-    return () => {
-      window.removeEventListener("hashchange", syncFromHash);
-      window.removeEventListener("asji:tab-change", handleCustomTabEvent);
-    };
-  }, []);
-
-  const handleSelectTab = (id: TabId) => {
-    setActiveTab(id);
-    if (typeof window === "undefined") return;
-
-    if (window.location.pathname !== "/") {
-      window.location.href = `/#${id}`;
-      return;
-    }
-
-    window.location.hash = `#${id}`;
-    window.dispatchEvent(new CustomEvent("asji:tab-change", { detail: id }));
-    window.scrollTo({ top: 0, behavior: "smooth" });
-  };
+  if (location.pathname.startsWith("/admin")) {
+    return null;
+  }
 
   return (
-    <motion.nav
-      aria-label="Mobile and tablet navigation dock"
-      initial={false}
+    <div
       style={{
-        background:
-          "linear-gradient(135deg, rgba(28, 31, 39, 0.65) 0%, rgba(13, 14, 17, 0.54) 100%)",
-        backdropFilter: "blur(28px) saturate(190%)",
-        WebkitBackdropFilter: "blur(28px) saturate(190%)",
-        borderColor: "rgba(201, 162, 39, 0.38)",
-        boxShadow:
-          "inset 0 1px 0 0 rgba(255, 255, 255, 0.16), inset 0 -1px 0 0 rgba(201, 162, 39, 0.14), 0 18px 44px -8px rgba(0, 0, 0, 0.8), 0 0 28px -8px rgba(201, 162, 39, 0.22)",
+        bottom: "max(0.75rem, env(safe-area-inset-bottom, 0px))",
       }}
-      className="fixed bottom-4 left-3.5 right-3.5 md:left-1/2 md:right-auto md:-translate-x-1/2 md:w-[calc(100%-3rem)] md:max-w-lg z-50 flex lg:hidden items-center justify-between gap-1 rounded-2xl border px-2 py-2 overflow-hidden will-change-transform"
+      className="pointer-events-none fixed inset-x-0 z-40 flex justify-center px-3 md:hidden print:hidden"
     >
-      {/* Top Glass Specular Rim Highlight */}
-      <div
-        aria-hidden="true"
-        className="pointer-events-none absolute inset-x-5 top-0 h-px bg-gradient-to-r from-transparent via-white/35 to-transparent"
-      />
-      {/* Subtle Internal Glass Reflection */}
-      <div
-        aria-hidden="true"
-        className="pointer-events-none absolute inset-0 rounded-2xl bg-gradient-to-b from-white/[0.06] via-transparent to-[#C9A227]/[0.04]"
-      />
+      <motion.nav
+        aria-label="Mobile quick navigation"
+        initial={{ opacity: 0, y: 26, scale: 0.92 }}
+        animate={{ opacity: 1, y: 0, scale: 1 }}
+        transition={{ type: "spring", stiffness: 360, damping: 28, mass: 0.85 }}
+        style={{
+          background:
+            "linear-gradient(155deg, rgba(30, 39, 60, 0.50) 0%, rgba(12, 16, 28, 0.42) 55%, rgba(22, 29, 46, 0.48) 100%)",
+          backdropFilter: "blur(28px) saturate(190%)",
+          WebkitBackdropFilter: "blur(28px) saturate(190%)",
+          boxShadow:
+            "inset 0 1px 0 0 rgba(255, 255, 255, 0.2), inset 0 -1px 0 0 rgba(223, 184, 66, 0.14), 0 14px 36px -6px rgba(0, 0, 0, 0.88), 0 0 24px -8px rgba(197, 155, 39, 0.28)",
+        }}
+        className="pointer-events-auto relative inline-flex w-fit max-w-full items-center gap-0.5 overflow-hidden rounded-[22px] border border-white/[0.15] p-1"
+      >
+        {/* Top optical glass highlight hairline */}
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute inset-x-4 top-0 h-px bg-gradient-to-r from-transparent via-[#DFB842]/65 to-transparent"
+        />
 
-      {DOCK_TABS.map((tab) => {
-        const Icon = tab.icon;
-        const isActive = activeTab === tab.id;
-        return (
-          <motion.button
-            key={tab.id}
-            type="button"
-            onClick={() => handleSelectTab(tab.id)}
-            aria-current={isActive ? "page" : undefined}
-            whileTap={{ scale: 0.95 }}
-            transition={{ duration: 0.16, ease: [0.16, 1, 0.3, 1] }}
-            className="relative flex flex-1 flex-col items-center justify-center gap-1 rounded-xl py-1.5 px-1 cursor-pointer select-none active:scale-95 focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-[#C9A227]"
-          >
-            {/* Sliding Frosted Glass Active Pill */}
-            {isActive && (
-              <motion.span
-                layoutId="mobileDockActivePill"
-                transition={{
-                  type: "spring",
-                  stiffness: 420,
-                  damping: 32,
-                  mass: 0.7,
-                }}
-                style={{
-                  background:
-                    "linear-gradient(180deg, rgba(201, 162, 39, 0.24) 0%, rgba(201, 162, 39, 0.08) 100%)",
-                  boxShadow:
-                    "inset 0 1px 0 0 rgba(255, 255, 255, 0.22), 0 4px 14px -4px rgba(201, 162, 39, 0.35)",
-                }}
-                className="absolute inset-0 rounded-xl border border-[#C9A227]/50"
-              />
-            )}
+        {/* Subtle ambient sheen sweep on mount */}
+        <motion.div
+          aria-hidden="true"
+          initial={{ x: "-120%", opacity: 0.55 }}
+          animate={{ x: "220%", opacity: 0 }}
+          transition={{ duration: 1.4, delay: 0.25, ease: [0.16, 1, 0.3, 1] }}
+          className="pointer-events-none absolute inset-y-0 w-1/3 -skew-x-12 bg-gradient-to-r from-transparent via-white/15 to-transparent"
+        />
 
-            <motion.span
-              initial={false}
-              animate={{
-                y: isActive ? -1 : 0,
-                scale: isActive ? 1.1 : 1,
-              }}
-              transition={{ duration: 0.22, ease: [0.16, 1, 0.3, 1] }}
-              className="relative z-10 flex items-center justify-center"
+        {DOCK_ITEMS.map((item) => {
+          const Icon = item.icon;
+          const isActive =
+            item.to === "/"
+              ? location.pathname === "/"
+              : location.pathname === item.to || location.pathname.startsWith(`${item.to}/`);
+
+          return (
+            <Link
+              key={item.to}
+              to={item.to}
+              aria-current={isActive ? "page" : undefined}
+              className="relative flex min-h-[44px] min-w-[44px] flex-col items-center justify-center rounded-[16px] px-2 sm:px-2.5 py-1 text-center focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[#DFB842]"
             >
-              <Icon
-                className={`h-4 w-4 transition-colors duration-200 ${
-                  isActive ? "text-[#DFB842]" : "text-zinc-400"
-                }`}
-              />
-            </motion.span>
+              {isActive && (
+                <motion.span
+                  layoutId="mobileDockActivePill"
+                  transition={{ type: "spring", stiffness: 520, damping: 34, mass: 0.7 }}
+                  className="absolute inset-0 rounded-[16px] border border-[#DFB842]/50 bg-gradient-to-b from-[#DFB842]/24 via-[#C59B27]/14 to-[#C59B27]/08 shadow-[inset_0_1px_0_rgba(255,255,255,0.22),0_4px_14px_-2px_rgba(223,184,66,0.3)]"
+                />
+              )}
 
-            <span
-              className={`relative z-10 text-[10px] font-mono font-semibold tracking-tight transition-colors duration-200 whitespace-nowrap ${
-                isActive ? "text-[#FAF8F5]" : "text-zinc-400"
-              }`}
-            >
-              {tab.label}
-            </span>
+              {isActive && (
+                <motion.span
+                  layoutId="mobileDockActiveBar"
+                  transition={{ type: "spring", stiffness: 540, damping: 35 }}
+                  className="absolute top-0.5 h-[2px] w-4 rounded-full bg-[#DFB842] shadow-[0_0_8px_rgba(223,184,66,0.85)]"
+                />
+              )}
 
-            {/* Active Gold Indicator Dot */}
-            {isActive && (
               <motion.span
-                layoutId="mobileDockActiveDot"
-                transition={{
-                  type: "spring",
-                  stiffness: 420,
-                  damping: 32,
-                  mass: 0.7,
+                whileTap={{ scale: 0.86 }}
+                whileHover={{ y: -1 }}
+                animate={{
+                  y: isActive ? -1 : 0,
+                  scale: isActive ? 1.08 : 0.96,
                 }}
-                className="relative z-10 h-1.5 w-1.5 rounded-full bg-[#C9A227] shadow-[0_0_8px_rgba(201,162,39,0.85)]"
-              />
-            )}
-          </motion.button>
-        );
-      })}
-    </motion.nav>
+                transition={{ type: "spring", stiffness: 460, damping: 26 }}
+                className="relative z-10 flex flex-col items-center justify-center gap-0.5"
+              >
+                <Icon
+                  className={`h-3.5 w-3.5 shrink-0 transition-colors duration-200 ${
+                    isActive ? "text-[#DFB842]" : "text-zinc-300"
+                  }`}
+                />
+                <span
+                  className={`text-[9px] font-sans font-medium leading-none tracking-tight transition-colors duration-200 ${
+                    isActive ? "text-[#FAF8F5] font-semibold" : "text-zinc-400"
+                  }`}
+                >
+                  {item.label}
+                </span>
+              </motion.span>
+            </Link>
+          );
+        })}
+      </motion.nav>
+    </div>
   );
 }

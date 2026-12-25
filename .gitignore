@@ -17,6 +17,22 @@ dist-ssr
 .nitro
 *.local
 
+# Environment & secrets
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+*.p12
+*.pfx
+service-account*.json
+*credentials*.json
+.secret*
+
+# Local runtime data & databases
+.data/
+*.sqlite*
+
 # Wrangler / Cloudflare
 .wrangler/
 .dev.vars

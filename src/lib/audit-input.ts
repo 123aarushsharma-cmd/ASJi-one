@@ -41,8 +41,9 @@ function stripControlAndBidiChars(value: string): string {
  * Strips control/zero-width characters, HTML/script tags, and unsafe URI schemes.
  */
 export function sanitizeAuditInput(raw: string): string {
-  const withoutControls = stripControlAndBidiChars(raw);
-  const withoutTags = withoutControls.replace(/<[^>]*>/g, "");
+  const bounded = raw.length > 12_000 ? raw.slice(0, 12_000) : raw;
+  const withoutControls = stripControlAndBidiChars(bounded);
+  const withoutTags = withoutControls.replace(/<[^>]{0,2000}>/g, "");
   const withoutSchemes = withoutTags.replace(/\b(?:javascript|vbscript|data)\s*:/gi, "");
   return withoutSchemes.trim();
 }
@@ -140,7 +141,13 @@ function isPrivateOrMetadataHost(rawHost: string): boolean {
 
 /** Client + server shared validation for the analyze form. */
 export function validateAuditInput(raw: string): ValidationResult {
+  if (raw.length > 12_000) {
+    return { ok: false, error: "Input exceeds the 8,000-character inspection limit." };
+  }
   const trimmedRaw = stripControlAndBidiChars(raw).trim();
+  if (trimmedRaw.length > 8000) {
+    return { ok: false, error: "Input exceeds the 8,000-character inspection limit." };
+  }
   if (DANGEROUS_INPUT_PATTERN.test(trimmedRaw)) {
     return {
       ok: false,

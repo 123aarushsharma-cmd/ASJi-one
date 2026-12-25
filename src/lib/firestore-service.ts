@@ -8,11 +8,13 @@ import {
   addDoc,
   deleteDoc,
   query,
+  where,
   orderBy,
   limit,
+  runTransaction,
   serverTimestamp,
 } from "firebase/firestore";
-import { db } from "./firebase";
+import { auth, db } from "./firebase";
 import { WORLD_LAWS_DATA, type WorldLaw } from "./world-laws-data";
 import type { AuditReport } from "./audit-types";
 import { OperationType, handleFirestoreError } from "./firestore-errors";
@@ -24,6 +26,22 @@ const AUDIT_SCANS_COLLECTION = "audit_scans";
 const PAYMENT_UNLOCKS_COLLECTION = "payment_unlocks";
 const GRIEVANCE_TICKETS_COLLECTION = "grievance_tickets";
 const CONSENT_RECORDS_COLLECTION = "consent_records";
+
+const SAFE_DOC_ID_RE = /^[a-zA-Z0-9_-]{1,128}$/;
+const SAFE_DOMAIN_ID_RE =
+  /^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?(?:\.[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?)+$/;
+const SAFE_AUDIT_REF_RE = /^ASJI-2026-[A-Z0-9]{4,12}$/;
+const SAFE_GRV_TICKET_RE = /^ASJI-GRV-2026-[0-9]{4}$/;
+
+function assertCurrentOwner(userId: string): boolean {
+  if (!userId || !SAFE_DOC_ID_RE.test(userId)) return false;
+  const activeUid = auth.currentUser?.uid;
+  return Boolean(activeUid && activeUid === userId);
+}
+
+function assertAuthenticated(): boolean {
+  return Boolean(auth.currentUser?.uid);
+}
 
 export function normalizeDomainName(raw: string): string {
   return raw
@@ -259,6 +277,7 @@ export async function publishStatutoryRuleUpdate(
  * Retrieves a single sovereign law by ID
  */
 export async function fetchLawById(lawId: string): Promise<StatutoryRuleDoc | null> {
+  if (!lawId || !SAFE_DOC_ID_RE.test(lawId)) return null;
   try {
     const ruleSnap = await getDoc(doc(db, STATUTORY_RULES_COLLECTION, lawId));
     if (ruleSnap.exists()) {
@@ -284,10 +303,10 @@ export async function saveAuditScan(
   politechMode: boolean,
 ): Promise<AuditScanRecord | null> {
   const domain = normalizeDomainName(report.target || "");
-  if (!domain || domain.length < 3) return null;
+  if (!domain || !SAFE_DOMAIN_ID_RE.test(domain)) return null;
 
   const refId =
-    report.auditRefId && /^ASJI-2026-[A-Z0-9]{4,12}$/.test(report.auditRefId)
+    report.auditRefId && SAFE_AUDIT_REF_RE.test(report.auditRefId)
       ? report.auditRefId
       : `ASJI-2026-${Date.now().toString(36).slice(-6).toUpperCase()}`;
 
@@ -335,11 +354,13 @@ export async function saveAuditScan(
 
 export async function lookupAuditScanByRefId(refId: string): Promise<AuditScanRecord | null> {
   const clean = refId.trim().toUpperCase();
-  if (!/^ASJI-2026-[A-Z0-9]{4,12}$/.test(clean)) return null;
+  if (!SAFE_AUDIT_REF_RE.test(clean)) return null;
   try {
     const snap = await getDoc(doc(db, AUDIT_SCANS_COLLECTION, clean));
     if (!snap.exists()) return null;
-    return snap.data() as AuditScanRecord;
+    const data = snap.data() as AuditScanRecord;
+    if (data.audit_ref_id !== clean) return null;
+    return data;
   } catch (err) {
     console.warn("Certificate lookup error:", err);
     return null;
@@ -347,11 +368,12 @@ export async function lookupAuditScanByRefId(refId: string): Promise<AuditScanRe
 }
 
 export async function fetchAuditScans(maxCount = 50): Promise<AuditScanRecord[]> {
+  const safeLimit = Math.max(1, Math.min(200, Math.floor(Number(maxCount) || 50)));
   try {
     const q = query(
       collection(db, AUDIT_SCANS_COLLECTION),
       orderBy("created_at", "desc"),
-      limit(maxCount),
+      limit(safeLimit),
     );
     const snap = await getDocs(q);
     const list: AuditScanRecord[] = [];
@@ -368,6 +390,28 @@ export async function fetchAuditScans(maxCount = 50): Promise<AuditScanRecord[]>
 // PERSISTENT PAYMENT UNLOCKS (`payment_unlocks` + `licenses` sync)
 // =========================================================================
 
+export const CANONICAL_TIER_CATALOG: Record<
+  PaymentUnlockRecord["tier"],
+  { tierName: string; priceInr: string }
+> = {
+  "patch-code": {
+    tierName: "Autonomous Remediation Code Patches",
+    priceInr: "₹2,499/mo",
+  },
+  "dpdp-india": {
+    tierName: "DPDP Act 2023 Statutory Legal Suite",
+    priceInr: "₹37,500",
+  },
+  "gdpr-global": {
+    tierName: "Global Privacy Frameworks Legal Suite",
+    priceInr: "₹45,000",
+  },
+  "full-bundle": {
+    tierName: "Full-Spectrum Sovereign Enterprise Suite",
+    priceInr: "₹59,999",
+  },
+};
+
 export async function submitPaymentUnlockRequest(params: {
   userId?: string | null;
   domain: string;
@@ -380,31 +424,56 @@ export async function submitPaymentUnlockRequest(params: {
   taxId?: string | null;
 }): Promise<PaymentUnlockRecord> {
   const normalizedDomain = normalizeDomainName(params.domain);
-  const randSuffix = Math.random()
-    .toString(36)
-    .slice(2, 8)
-    .replace(/[^a-z0-9]/g, "0");
-  const reqId = `req_${Date.now()}_${randSuffix || "unlock"}`;
+  if (!SAFE_DOMAIN_ID_RE.test(normalizedDomain)) {
+    throw new Error("Invalid domain identifier.");
+  }
+  const cleanRef = params.referenceId.trim();
+  if (!/^[0-9]{12}$/.test(cleanRef)) {
+    throw new Error("Invalid 12-digit UTR reference.");
+  }
+  const canonicalTier = CANONICAL_TIER_CATALOG[params.tier];
+  if (!canonicalTier) {
+    throw new Error("Invalid billing tier selected.");
+  }
+  const activeUid = auth.currentUser?.uid || null;
+  if (params.userId && (!activeUid || params.userId !== activeUid)) {
+    throw new Error("Forbidden: Cannot submit a payment request on behalf of another user.");
+  }
+
+  const cleanEmail = (params.email.trim() || `compliance@${normalizedDomain}`).slice(0, 254);
+  if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(cleanEmail)) {
+    throw new Error("Invalid compliance email address.");
+  }
+
+  // Deterministic idempotency key per 12-digit UTR prevents duplicate/concurrent submissions.
+  const reqId = `req_utr_${cleanRef}`;
   const createdAt = new Date().toISOString();
 
   const record: PaymentUnlockRecord = {
     id: reqId,
-    userId: params.userId || null,
+    userId: activeUid,
     domain: normalizedDomain,
-    referenceId: params.referenceId.trim(),
+    referenceId: cleanRef,
     tier: params.tier,
-    tierName: params.tierName,
-    priceInr: params.priceInr,
-    orgName: params.orgName.trim() || normalizedDomain,
-    email: params.email.trim() || `compliance@${normalizedDomain}`,
-    taxId: params.taxId?.trim() || null,
+    tierName: canonicalTier.tierName,
+    priceInr: canonicalTier.priceInr,
+    orgName: (params.orgName.trim() || normalizedDomain).slice(0, 200),
+    email: cleanEmail,
+    taxId: params.taxId?.trim() ? params.taxId.trim().slice(0, 40) : null,
     status: "pending",
     created_at: createdAt,
   };
 
-  await setDoc(doc(db, PAYMENT_UNLOCKS_COLLECTION, reqId), {
-    ...record,
-    createdAt: serverTimestamp(),
+  const reqRef = doc(db, PAYMENT_UNLOCKS_COLLECTION, reqId);
+  await runTransaction(db, async (tx) => {
+    const existing = await tx.get(reqRef);
+    if (existing.exists()) {
+      throw new Error("Duplicate UTR reference: This payment reference was already submitted.");
+    }
+    tx.set(reqRef, {
+      ...record,
+      createdAt: serverTimestamp(),
+    });
   });
 
   return record;
@@ -485,74 +554,104 @@ export async function verifyAndUnlockDomain(
     referenceId?: string;
   },
 ): Promise<void> {
+  if (!assertAuthenticated()) {
+    throw new Error("Unauthorized: Administrator sign-in required.");
+  }
   const isString = typeof unlockOrDomain === "string";
   const normalizedDomain = normalizeDomainName(isString ? unlockOrDomain : unlockOrDomain.domain);
-  if (!normalizedDomain || normalizedDomain.length < 3) {
+  if (!SAFE_DOMAIN_ID_RE.test(normalizedDomain)) {
     throw new Error("Valid domain name required to verify and unlock.");
   }
 
   const verifiedAt = new Date().toISOString();
-  const tier = overrides?.tier || (isString ? "full-bundle" : unlockOrDomain.tier) || "full-bundle";
-  const tierName =
-    overrides?.tierName ||
-    (isString ? "Full-Spectrum Sovereign Enterprise Suite" : unlockOrDomain.tierName) ||
-    "Full-Spectrum Sovereign Enterprise Suite";
-  const priceInr =
-    overrides?.priceInr || (isString ? "₹59,999" : unlockOrDomain.priceInr) || "₹59,999";
+  const requestedTier =
+    overrides?.tier || (isString ? "full-bundle" : unlockOrDomain.tier) || "full-bundle";
+  const canonicalTier = CANONICAL_TIER_CATALOG[requestedTier];
+  if (!canonicalTier) {
+    throw new Error("Invalid billing tier for fulfillment.");
+  }
+  const tierName = canonicalTier.tierName;
+  const priceInr = canonicalTier.priceInr;
   const referenceId =
     overrides?.referenceId || (isString ? "ADMIN_MANUAL_GRANT" : unlockOrDomain.referenceId);
-  const orgName =
+  const orgName = (
     overrides?.orgName ||
     (isString ? normalizedDomain : unlockOrDomain.orgName) ||
-    normalizedDomain;
+    normalizedDomain
+  ).slice(0, 200);
 
   try {
-    // 1. If verifying a submitted request (`req_...`), mark that request verified
-    if (!isString && unlockOrDomain.id && unlockOrDomain.id !== normalizedDomain) {
-      await setDoc(
-        doc(db, PAYMENT_UNLOCKS_COLLECTION, unlockOrDomain.id),
-        {
+    await runTransaction(db, async (tx) => {
+      // 1. Atomically verify and lock the payment request doc before fulfillment
+      if (!isString && unlockOrDomain.id && unlockOrDomain.id !== normalizedDomain) {
+        if (!SAFE_DOC_ID_RE.test(unlockOrDomain.id)) {
+          throw new Error("Invalid unlock request identifier.");
+        }
+        const reqRef = doc(db, PAYMENT_UNLOCKS_COLLECTION, unlockOrDomain.id);
+        const reqSnap = await tx.get(reqRef);
+        if (reqSnap.exists()) {
+          const currentStatus = (reqSnap.data() as { status?: string }).status;
+          if (currentStatus === "rejected") {
+            throw new Error("Cannot fulfill a rejected payment reference.");
+          }
+          if (currentStatus === "verified") {
+            return; // Idempotent: already fulfilled
+          }
+        }
+        tx.set(
+          reqRef,
+          {
+            status: "verified",
+            verifiedAt,
+            verifiedBy: adminEmail,
+          },
+          { merge: true },
+        );
+      } else if (isString) {
+        const grantReqId = `req_${Date.now()}_grant`;
+        tx.set(doc(db, PAYMENT_UNLOCKS_COLLECTION, grantReqId), {
+          id: grantReqId,
+          domain: normalizedDomain,
+          referenceId,
+          tier: requestedTier,
+          tierName,
+          priceInr,
+          orgName,
           status: "verified",
+          created_at: verifiedAt,
           verifiedAt,
           verifiedBy: adminEmail,
+        });
+      }
+
+      // 2. Atomically write canonical zero-PII verified domain unlock doc
+      tx.set(
+        doc(db, PAYMENT_UNLOCKS_COLLECTION, normalizedDomain),
+        {
+          id: normalizedDomain,
+          domain: normalizedDomain,
+          tier: requestedTier,
+          tierName,
+          status: "verified",
+          created_at: isString ? verifiedAt : unlockOrDomain.created_at || verifiedAt,
+          verifiedAt,
         },
         { merge: true },
       );
-    }
 
-    // 2. Write canonical zero-PII verified domain unlock doc keyed by normalized domain
-    await setDoc(
-      doc(db, PAYMENT_UNLOCKS_COLLECTION, normalizedDomain),
-      {
-        id: normalizedDomain,
-        domain: normalizedDomain,
-        referenceId,
-        tier,
-        tierName,
-        priceInr,
-        status: "verified",
-        created_at: isString ? verifiedAt : unlockOrDomain.created_at || verifiedAt,
-        verifiedAt,
-        verifiedBy: adminEmail,
-      },
-      { merge: true },
-    );
-
-    // 3. Synchronize `licenses` collection for backward compatibility
-    await setDoc(
-      doc(db, "licenses", normalizedDomain),
-      {
-        domain: normalizedDomain,
-        active: true,
-        tier,
-        tierName,
-        priceInr,
-        orgName,
-        approvedAt: serverTimestamp(),
-        issuedBy: adminEmail,
-      },
-      { merge: true },
-    );
+      // 3. Atomically synchronize minimal zero-PII `licenses` doc
+      tx.set(
+        doc(db, "licenses", normalizedDomain),
+        {
+          domain: normalizedDomain,
+          active: true,
+          tier: requestedTier,
+          tierName,
+          approvedAt: serverTimestamp(),
+        },
+        { merge: true },
+      );
+    });
   } catch (err) {
     handleFirestoreError(
       err,
@@ -563,6 +662,9 @@ export async function verifyAndUnlockDomain(
 }
 
 export async function rejectPaymentUnlock(unlockId: string, adminEmail: string): Promise<void> {
+  if (!assertAuthenticated() || !SAFE_DOC_ID_RE.test(unlockId)) {
+    throw new Error("Invalid or unauthorized payment unlock reference.");
+  }
   try {
     await updateDoc(doc(db, PAYMENT_UNLOCKS_COLLECTION, unlockId), {
       status: "rejected",
@@ -576,6 +678,9 @@ export async function rejectPaymentUnlock(unlockId: string, adminEmail: string):
 
 export async function revokeDomainUnlock(rawDomain: string): Promise<void> {
   const normalizedDomain = normalizeDomainName(rawDomain);
+  if (!assertAuthenticated() || !SAFE_DOMAIN_ID_RE.test(normalizedDomain)) {
+    throw new Error("Invalid or unauthorized domain identifier.");
+  }
   try {
     await Promise.all([
       deleteDoc(doc(db, PAYMENT_UNLOCKS_COLLECTION, normalizedDomain)).catch(() => {}),
@@ -597,6 +702,9 @@ export async function revokeDomainUnlock(rawDomain: string): Promise<void> {
 export async function submitGrievanceTicket(
   ticket: Omit<GrievanceTicketRecord, "status">,
 ): Promise<GrievanceTicketRecord> {
+  if (!SAFE_GRV_TICKET_RE.test(ticket.ticketId)) {
+    throw new Error("Invalid grievance ticket identifier.");
+  }
   const fullRecord: GrievanceTicketRecord = {
     ...ticket,
     status: "OPEN",
@@ -628,6 +736,9 @@ export async function resolveGrievanceTicket(
   adminEmail: string,
   resolutionNote?: string,
 ): Promise<void> {
+  if (!assertAuthenticated() || !SAFE_GRV_TICKET_RE.test(ticketId)) {
+    throw new Error("Invalid or unauthorized grievance ticket identifier.");
+  }
   try {
     await updateDoc(doc(db, GRIEVANCE_TICKETS_COLLECTION, ticketId), {
       status: "RESOLVED",
@@ -650,11 +761,10 @@ export async function saveConsentRecord(
   policyVersion: string,
   domainContext?: string,
 ): Promise<void> {
-  const rand = Math.random()
-    .toString(36)
-    .slice(2, 8)
-    .replace(/[^a-z0-9]/g, "0");
-  const id = `consent_${Date.now()}_${rand || "rec"}`;
+  const bytes = new Uint8Array(6);
+  globalThis.crypto.getRandomValues(bytes);
+  const rand = Array.from(bytes, (b) => b.toString(16).padStart(2, "0")).join("");
+  const id = `consent_${Date.now()}_${rand}`;
   const createdAt = new Date().toISOString();
 
   const payload: ConsentRecordDoc = {
@@ -679,11 +789,12 @@ export async function saveConsentRecord(
 }
 
 export async function fetchConsentRecords(maxCount = 50): Promise<ConsentRecordDoc[]> {
+  const safeLimit = Math.max(1, Math.min(200, Math.floor(Number(maxCount) || 50)));
   try {
     const q = query(
       collection(db, CONSENT_RECORDS_COLLECTION),
       orderBy("createdAt", "desc"),
-      limit(maxCount),
+      limit(safeLimit),
     );
     const snap = await getDocs(q);
     const list: ConsentRecordDoc[] = [];
@@ -727,15 +838,32 @@ export async function saveUserAudit(
   userId: string,
   audit: Omit<UserAuditRecord, "userId" | "createdAt"> & { createdAt?: string },
 ): Promise<void> {
-  if (!userId) return;
+  if (!assertCurrentOwner(userId) || !SAFE_DOC_ID_RE.test(audit.id)) return;
   try {
+    const safeScore =
+      typeof audit.score === "number" && Number.isFinite(audit.score)
+        ? Math.max(0, Math.min(100, Math.round(audit.score)))
+        : 0;
     const auditDocRef = doc(db, "users", userId, "audits", audit.id);
     await setDoc(
       auditDocRef,
       {
-        ...audit,
+        id: audit.id,
         userId,
-        createdAt: audit.createdAt || new Date().toISOString(),
+        domain: String(audit.domain || "").slice(0, 255),
+        score: safeScore,
+        ...(typeof audit.verdict === "string" ? { verdict: audit.verdict.slice(0, 64) } : {}),
+        ...(typeof audit.criticalFindingsCount === "number"
+          ? { criticalFindingsCount: Math.max(0, Math.floor(audit.criticalFindingsCount)) }
+          : {}),
+        ...(typeof audit.statutoryExceptionsCount === "number"
+          ? { statutoryExceptionsCount: Math.max(0, Math.floor(audit.statutoryExceptionsCount)) }
+          : {}),
+        ...(typeof audit.reportSummary === "string"
+          ? { reportSummary: audit.reportSummary.slice(0, 4000) }
+          : {}),
+        ...(audit.reportData !== undefined ? { reportData: audit.reportData } : {}),
+        createdAt: String(audit.createdAt || new Date().toISOString()).slice(0, 64),
         syncedAt: serverTimestamp(),
       },
       { merge: true },
@@ -746,13 +874,18 @@ export async function saveUserAudit(
 }
 
 export async function fetchUserAudits(userId: string): Promise<UserAuditRecord[]> {
-  if (!userId) return [];
+  if (!assertCurrentOwner(userId)) return [];
   try {
-    const auditsCol = collection(db, "users", userId, "audits");
-    const snapshot = await getDocs(auditsCol);
+    const auditsQuery = query(
+      collection(db, "users", userId, "audits"),
+      where("userId", "==", userId),
+      limit(100),
+    );
+    const snapshot = await getDocs(auditsQuery);
     const results: UserAuditRecord[] = [];
     snapshot.forEach((d) => {
-      results.push(d.data() as UserAuditRecord);
+      const data = d.data() as UserAuditRecord;
+      if (data.userId === userId) results.push(data);
     });
     return results.sort(
       (a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime(),
@@ -764,7 +897,7 @@ export async function fetchUserAudits(userId: string): Promise<UserAuditRecord[]
 }
 
 export async function deleteUserAudit(userId: string, auditId: string): Promise<void> {
-  if (!userId || !auditId) return;
+  if (!assertCurrentOwner(userId) || !SAFE_DOC_ID_RE.test(auditId)) return;
   try {
     const auditDocRef = doc(db, "users", userId, "audits", auditId);
     await deleteDoc(auditDocRef);
@@ -777,15 +910,19 @@ export async function saveUserNotice(
   userId: string,
   notice: Omit<UserNoticeRecord, "userId" | "createdAt"> & { createdAt?: string },
 ): Promise<void> {
-  if (!userId) return;
+  if (!assertCurrentOwner(userId) || !SAFE_DOC_ID_RE.test(notice.id)) return;
   try {
     const noticeDocRef = doc(db, "users", userId, "notices", notice.id);
     await setDoc(
       noticeDocRef,
       {
-        ...notice,
+        id: notice.id,
         userId,
-        createdAt: notice.createdAt || new Date().toISOString(),
+        ...(typeof notice.domain === "string" ? { domain: notice.domain.slice(0, 255) } : {}),
+        ...(typeof notice.lawId === "string" ? { lawId: notice.lawId.slice(0, 100) } : {}),
+        title: String(notice.title || "").slice(0, 250),
+        content: String(notice.content || "").slice(0, 60000),
+        createdAt: String(notice.createdAt || new Date().toISOString()).slice(0, 64),
         updatedAt: serverTimestamp(),
       },
       { merge: true },
@@ -796,13 +933,18 @@ export async function saveUserNotice(
 }
 
 export async function fetchUserNotices(userId: string): Promise<UserNoticeRecord[]> {
-  if (!userId) return [];
+  if (!assertCurrentOwner(userId)) return [];
   try {
-    const noticesCol = collection(db, "users", userId, "notices");
-    const snapshot = await getDocs(noticesCol);
+    const noticesQuery = query(
+      collection(db, "users", userId, "notices"),
+      where("userId", "==", userId),
+      limit(100),
+    );
+    const snapshot = await getDocs(noticesQuery);
     const results: UserNoticeRecord[] = [];
     snapshot.forEach((d) => {
-      results.push(d.data() as UserNoticeRecord);
+      const data = d.data() as UserNoticeRecord;
+      if (data.userId === userId) results.push(data);
     });
     return results.sort(
       (a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime(),
@@ -814,7 +956,7 @@ export async function fetchUserNotices(userId: string): Promise<UserNoticeRecord
 }
 
 export async function deleteUserNotice(userId: string, noticeId: string): Promise<void> {
-  if (!userId || !noticeId) return;
+  if (!assertCurrentOwner(userId) || !SAFE_DOC_ID_RE.test(noticeId)) return;
   try {
     const noticeDocRef = doc(db, "users", userId, "notices", noticeId);
     await deleteDoc(noticeDocRef);
@@ -827,6 +969,7 @@ export async function saveChatMessage(
   sessionId: string,
   message: Omit<ChatMessage, "id">,
 ): Promise<void> {
+  if (!assertAuthenticated() || !SAFE_DOC_ID_RE.test(sessionId)) return;
   try {
     const messagesCol = collection(db, CHAT_COLLECTION, sessionId, "messages");
     await addDoc(messagesCol, {
@@ -839,6 +982,7 @@ export async function saveChatMessage(
 }
 
 export async function deleteChatSession(sessionId: string): Promise<void> {
+  if (!assertAuthenticated() || !SAFE_DOC_ID_RE.test(sessionId)) return;
   try {
     const messagesCol = collection(db, CHAT_COLLECTION, sessionId, "messages");
     const snapshot = await getDocs(messagesCol);
@@ -911,6 +1055,9 @@ export async function fetchBulkScanBatches(): Promise<BulkScanBatch[]> {
 }
 
 export async function deleteBulkScanBatch(batchId: string): Promise<void> {
+  if (!assertAuthenticated() || !SAFE_DOC_ID_RE.test(batchId)) {
+    throw new Error("Invalid or unauthorized bulk scan batch identifier.");
+  }
   try {
     const docRef = doc(db, BULK_SCANS_COLLECTION, batchId);
     await deleteDoc(docRef);
@@ -925,6 +1072,9 @@ export async function updateWorldLaw(law: StatutoryRuleDoc, updatedBy: string): 
 }
 
 export async function createWorldLaw(law: StatutoryRuleDoc, createdBy: string): Promise<void> {
+  if (!assertAuthenticated() || !SAFE_DOC_ID_RE.test(law.id)) {
+    throw new Error("Invalid or unauthorized law identifier.");
+  }
   const isoNow = new Date().toISOString();
   const payload = {
     ...law,
@@ -946,6 +1096,9 @@ export async function createWorldLaw(law: StatutoryRuleDoc, createdBy: string): 
 }
 
 export async function deleteWorldLaw(lawId: string): Promise<void> {
+  if (!assertAuthenticated() || !SAFE_DOC_ID_RE.test(lawId)) {
+    throw new Error("Invalid or unauthorized law identifier.");
+  }
   try {
     await Promise.all([
       deleteDoc(doc(db, LAWS_COLLECTION, lawId)),

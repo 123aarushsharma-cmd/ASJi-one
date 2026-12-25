@@ -1,5 +1,6 @@
 import { toPng } from "html-to-image";
 import { jsPDF } from "jspdf";
+import { sanitizeClonedExportDom } from "@/lib/safe-url";
 
 /**
  * Ensures all <img> nodes inside an element are decoded before capture or export.
@@ -50,15 +51,15 @@ async function inlineImagesInClone(clone: HTMLElement, sourceRoot: HTMLElement):
   );
 }
 
+const PDF_FONT_STYLESHEET_URL =
+  "https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,600;9..144,700&family=JetBrains+Mono:wght@400;500;600&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap";
+
 /**
- * Renders a captured PNG image onto an A4 jsPDF page with 12mm margins and #0D0E11 background.
- * Scales smoothly to fit cleanly within a single A4 page when slightly tall to avoid orphan overflow.
+ * Renders a captured PNG image onto an A4 jsPDF page with 10mm margins and #07090E background.
+ * Scales smoothly to fit cleanly within a single A4 page when slightly tall, or slices safely
+ * across pages if fallback content substantially exceeds one A4 height.
  */
-async function addImageToSingleA4Page(
-  pdf: jsPDF,
-  imgData: string,
-  addNewPage: boolean,
-): Promise<void> {
+async function addImageToA4Pages(pdf: jsPDF, imgData: string, addNewPage: boolean): Promise<void> {
   const img = new Image();
   img.src = imgData;
   await new Promise((resolve, reject) => {
@@ -66,39 +67,139 @@ async function addImageToSingleA4Page(
     img.onerror = (e) => reject(e);
   });
 
-  if (addNewPage) {
-    pdf.addPage("a4", "p");
-  }
-
   const pageWidth = 210;
   const pageHeight = 297;
-  const margin = 12;
-  const maxContentWidth = pageWidth - margin * 2; // 186mm
-  const maxContentHeight = pageHeight - margin * 2; // 273mm
-
-  // Paint full A4 canvas Matte Onyx (#0D0E11)
-  pdf.setFillColor(13, 14, 17);
-  pdf.rect(0, 0, pageWidth, pageHeight, "F");
+  const margin = 10;
+  const maxContentWidth = pageWidth - margin * 2; // 190mm
+  const maxContentHeight = pageHeight - margin * 2; // 277mm
 
   const imgAspect = img.width / img.height;
-  let drawWidth = maxContentWidth;
-  let drawHeight = drawWidth / imgAspect;
+  const naturalHeightMm = maxContentWidth / imgAspect;
 
-  if (drawHeight > maxContentHeight) {
-    // Fit cleanly on 1 A4 page while preserving exact aspect ratio & centering horizontally
-    const scale = maxContentHeight / drawHeight;
-    drawHeight = maxContentHeight;
-    drawWidth = drawWidth * scale;
+  // Single logical dossier page or moderate height: scale cleanly to fit one A4 page
+  if (naturalHeightMm <= maxContentHeight * 1.38) {
+    if (addNewPage) {
+      pdf.addPage("a4", "p");
+    }
+    pdf.setFillColor(7, 9, 14);
+    pdf.rect(0, 0, pageWidth, pageHeight, "F");
+
+    let drawWidth = maxContentWidth;
+    let drawHeight = naturalHeightMm;
+    if (drawHeight > maxContentHeight) {
+      const scale = maxContentHeight / drawHeight;
+      drawHeight = maxContentHeight;
+      drawWidth = drawWidth * scale;
+    }
+
+    const xOffset = margin + (maxContentWidth - drawWidth) / 2;
+    pdf.addImage(imgData, "PNG", xOffset, margin, drawWidth, drawHeight, undefined, "FAST");
+    return;
   }
 
-  const xOffset = margin + (maxContentWidth - drawWidth) / 2;
-  pdf.addImage(imgData, "PNG", xOffset, margin, drawWidth, drawHeight, undefined, "FAST");
+  // Tall fallback section: slice cleanly across multiple portrait A4 pages without distorting text
+  const pxPerMm = img.width / maxContentWidth;
+  const sliceHeightPx = Math.floor(maxContentHeight * pxPerMm);
+  let yPx = 0;
+  let pageIndex = 0;
+
+  while (yPx < img.height) {
+    const chunkHeightPx = Math.min(sliceHeightPx, img.height - yPx);
+    const sliceCanvas = document.createElement("canvas");
+    sliceCanvas.width = img.width;
+    sliceCanvas.height = chunkHeightPx;
+    const ctx = sliceCanvas.getContext("2d");
+
+    if (ctx) {
+      ctx.fillStyle = "#07090E";
+      ctx.fillRect(0, 0, sliceCanvas.width, sliceCanvas.height);
+      ctx.drawImage(img, 0, yPx, img.width, chunkHeightPx, 0, 0, img.width, chunkHeightPx);
+    }
+
+    if (addNewPage || pageIndex > 0) {
+      pdf.addPage("a4", "p");
+    }
+    pdf.setFillColor(7, 9, 14);
+    pdf.rect(0, 0, pageWidth, pageHeight, "F");
+
+    const chunkHeightMm = chunkHeightPx / pxPerMm;
+    pdf.addImage(
+      sliceCanvas.toDataURL("image/png"),
+      "PNG",
+      margin,
+      margin,
+      maxContentWidth,
+      chunkHeightMm,
+      undefined,
+      "FAST",
+    );
+
+    yPx += chunkHeightPx;
+    pageIndex += 1;
+  }
+}
+
+/**
+ * Builds scoped desktop A4 stylesheet rules for the offscreen capture stage so PDF downloads
+ * from mobile viewports (320px–430px) always render crisp desktop grids, balanced word wrapping,
+ * and consistent Fraunces + Plus Jakarta Sans + JetBrains Mono typography.
+ */
+function buildOffscreenCaptureResetStyle(): HTMLStyleElement {
+  const styleEl = document.createElement("style");
+  styleEl.textContent = `
+    [data-pdf-capture="true"],
+    [data-pdf-capture="true"] *,
+    [data-pdf-capture="true"] *::before,
+    [data-pdf-capture="true"] *::after {
+      box-sizing: border-box !important;
+      word-break: normal !important;
+      overflow-wrap: break-word !important;
+      -webkit-print-color-adjust: exact !important;
+      print-color-adjust: exact !important;
+    }
+    [data-pdf-capture="true"] {
+      width: 794px !important;
+      min-width: 794px !important;
+      max-width: 794px !important;
+      background-color: #07090E !important;
+      color: #F3F4F6 !important;
+      font-family: 'Plus Jakarta Sans', system-ui, -apple-system, sans-serif !important;
+      font-size: 13px !important;
+      line-height: 1.45 !important;
+    }
+    [data-pdf-capture="true"] h1,
+    [data-pdf-capture="true"] h2,
+    [data-pdf-capture="true"] h3 {
+      font-family: 'Fraunces', Georgia, serif !important;
+      text-wrap: balance;
+    }
+    [data-pdf-capture="true"] code,
+    [data-pdf-capture="true"] pre,
+    [data-pdf-capture="true"] .font-mono {
+      font-family: 'JetBrains Mono', ui-monospace, monospace !important;
+    }
+    [data-pdf-capture="true"] .sm\\:grid-cols-2,
+    [data-pdf-capture="true"] .md\\:grid-cols-2,
+    [data-pdf-capture="true"] .lg\\:grid-cols-2 {
+      grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+    }
+    [data-pdf-capture="true"] .sm\\:grid-cols-3,
+    [data-pdf-capture="true"] .md\\:grid-cols-3,
+    [data-pdf-capture="true"] .lg\\:grid-cols-3 {
+      grid-template-columns: repeat(3, minmax(0, 1fr)) !important;
+    }
+    [data-pdf-capture="true"] .md\\:grid-cols-4,
+    [data-pdf-capture="true"] .lg\\:grid-cols-4 {
+      grid-template-columns: repeat(4, minmax(0, 1fr)) !important;
+    }
+  `;
+  return styleEl;
 }
 
 /**
  * High-density 2-to-3 page Executive Dossier PDF generator for ASJi Compliance Reports.
- * Clones into a fixed 920px desktop print stage so mobile & desktop downloads produce the
- * identical crisp institutional Matte Onyx (#0D0E11) & Antique Gold (#C9A227) A4 layout.
+ * Clones into a canonical 794px A4 stage so mobile, tablet, & desktop downloads produce the
+ * identical crisp institutional Deep Obsidian (#07090E) & Antique Gold (#C59B27) A4 layout.
  */
 export async function downloadReportAsPdf(
   element: HTMLElement,
@@ -116,28 +217,37 @@ export async function downloadReportAsPdf(
       `ASJi_Executive_Audit_${cleanDomain}_${Date.now().toString().slice(-6)}.pdf`;
 
     await waitForImages(element);
+    if (document.fonts?.ready) {
+      await document.fonts.ready.catch(() => {});
+    }
 
-    // Mount an isolated 920px desktop-width offscreen stage so mobile viewports
-    // export the exact same crisp institutional table layout as desktop.
+    // Mount an isolated canonical 794px A4 stage so all viewports
+    // export the exact same crisp institutional table and grid layout.
     offscreenHost = document.createElement("div");
+    offscreenHost.setAttribute("data-pdf-capture", "true");
     offscreenHost.style.position = "fixed";
     offscreenHost.style.left = "-99999px";
     offscreenHost.style.top = "0";
-    offscreenHost.style.width = "920px";
-    offscreenHost.style.maxWidth = "920px";
-    offscreenHost.style.backgroundColor = "#0D0E11";
+    offscreenHost.style.width = "794px";
+    offscreenHost.style.minWidth = "794px";
+    offscreenHost.style.maxWidth = "794px";
+    offscreenHost.style.backgroundColor = "#07090E";
     offscreenHost.style.color = "#F3F4F6";
     offscreenHost.style.zIndex = "-1";
     offscreenHost.style.pointerEvents = "none";
 
+    const resetStyleEl = buildOffscreenCaptureResetStyle();
+    offscreenHost.appendChild(resetStyleEl);
+
     const clone = element.cloneNode(true) as HTMLElement;
-    clone.style.width = "920px";
-    clone.style.maxWidth = "920px";
+    clone.style.width = "794px";
+    clone.style.minWidth = "794px";
+    clone.style.maxWidth = "794px";
     clone.style.padding = "0";
     clone.style.margin = "0";
-    clone.style.backgroundColor = "#0D0E11";
+    clone.style.backgroundColor = "#07090E";
 
-    // Remove interactive/mobile-only nodes and force desktop institutional tables visible
+    // Remove interactive/non-print elements while keeping canonical fixed A4 grids intact
     clone.querySelectorAll(".print\\:hidden").forEach((n) => n.remove());
     clone.querySelectorAll<HTMLElement>(".print\\:block").forEach((n) => {
       n.classList.remove("hidden");
@@ -173,8 +283,8 @@ export async function downloadReportAsPdf(
     offscreenHost.appendChild(clone);
     document.body.appendChild(offscreenHost);
 
-    // Allow layout to settle briefly
-    await new Promise((r) => setTimeout(r, 80));
+    // Allow layout and webfont metrics to settle before rasterization
+    await new Promise((r) => setTimeout(r, 100));
 
     const pdf = new jsPDF({
       orientation: "portrait",
@@ -189,14 +299,17 @@ export async function downloadReportAsPdf(
     if (dossierPages.length > 0) {
       for (let i = 0; i < dossierPages.length; i++) {
         const sectionEl = dossierPages[i];
+        sectionEl.style.width = "794px";
+        sectionEl.style.minWidth = "794px";
+        sectionEl.style.maxWidth = "794px";
         const pageImgData = await toPng(sectionEl, {
           quality: 0.98,
           pixelRatio: 2,
-          backgroundColor: "#0D0E11",
+          backgroundColor: "#07090E",
           cacheBust: true,
           fontEmbedCSS: "",
         });
-        await addImageToSingleA4Page(pdf, pageImgData, i > 0);
+        await addImageToA4Pages(pdf, pageImgData, i > 0);
       }
 
       pdf.save(filename);
@@ -207,11 +320,11 @@ export async function downloadReportAsPdf(
     const imgData = await toPng(clone, {
       quality: 0.98,
       pixelRatio: 2,
-      backgroundColor: "#0D0E11",
+      backgroundColor: "#07090E",
       cacheBust: true,
       fontEmbedCSS: "",
     });
-    await addImageToSingleA4Page(pdf, imgData, false);
+    await addImageToA4Pages(pdf, imgData, false);
     pdf.save(filename);
     return true;
   } catch (err) {
@@ -240,6 +353,7 @@ export async function downloadReportAsHtml(
     const clone = element.cloneNode(true) as HTMLElement;
 
     clone.querySelectorAll("[data-export-strip='true']").forEach((n) => n.remove());
+    sanitizeClonedExportDom(clone);
     await inlineImagesInClone(clone, element);
 
     const styleRules = Array.from(document.styleSheets)
@@ -263,32 +377,35 @@ export async function downloadReportAsHtml(
   <title>ASJi Executive Compliance Dossier — ${cleanDomain}</title>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600;700&family=Playfair+Display:ital,wght@0,600;0,700;1,400&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <link href="${PDF_FONT_STYLESHEET_URL}" rel="stylesheet" />
   <style>
     ${styleRules}
     html, body {
       margin: 0;
       padding: 20px 12px;
-      background-color: #0D0E11 !important;
+      background-color: #07090E !important;
       color: #F3F4F6 !important;
       font-family: 'Plus Jakarta Sans', system-ui, -apple-system, sans-serif;
+      word-break: normal;
+      overflow-wrap: break-word;
       -webkit-print-color-adjust: exact !important;
       print-color-adjust: exact !important;
     }
     .dossier-shell {
-      width: 100%;
-      max-width: 980px;
+      width: 794px !important;
+      min-width: 794px !important;
+      max-width: 794px !important;
       margin: 0 auto;
     }
     @media print {
       body { padding: 0; }
-      @page { size: A4; margin: 12mm; }
+      @page { size: A4 portrait; margin: 10mm; }
       .dossier-page-break { break-before: page !important; page-break-before: always !important; }
       .pdf-avoid-break, tr, pre, footer { break-inside: avoid !important; page-break-inside: avoid !important; }
     }
   </style>
 </head>
-<body style="background-color:#0D0E11;color:#F3F4F6;">
+<body style="background-color:#07090E;color:#F3F4F6;">
   <div class="dossier-shell">
     ${clone.outerHTML}
   </div>
@@ -312,7 +429,7 @@ export async function downloadReportAsHtml(
 }
 
 /**
- * Opens a standalone popup print window preserving Matte Onyx (#0D0E11) & Antique Gold (#C9A227)
+ * Opens a standalone popup print window preserving Deep Obsidian (#07090E) & Antique Gold (#C59B27)
  * across a clean 2-to-3 page A4 Executive Dossier.
  */
 export function openStandalonePrintWindow(element: HTMLElement, domain: string = "website") {
@@ -329,7 +446,9 @@ export function openStandalonePrintWindow(element: HTMLElement, domain: string =
     .map((node) => node.outerHTML)
     .join("\n");
 
-  const htmlContent = element.outerHTML;
+  const safeClone = element.cloneNode(true) as HTMLElement;
+  sanitizeClonedExportDom(safeClone);
+  const htmlContent = safeClone.outerHTML;
 
   printWin.document.write(`
     <!DOCTYPE html>
@@ -340,15 +459,17 @@ export function openStandalonePrintWindow(element: HTMLElement, domain: string =
         <title>ASJi Legal Audit Certificate - ${cleanDomain}</title>
         ${styleElements}
         <style>
-          @import url('https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600;700&family=Playfair+Display:ital,wght@0,500;0,600;0,700;0,800;1,400&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap');
+          @import url('${PDF_FONT_STYLESHEET_URL}');
 
           *, *::before, *::after {
             box-sizing: border-box;
+            word-break: normal !important;
+            overflow-wrap: break-word !important;
           }
           html, body {
             margin: 0 !important;
             padding: 0 !important;
-            background-color: #0D0E11 !important;
+            background-color: #07090E !important;
             color: #F3F4F6 !important;
             font-family: 'Plus Jakarta Sans', system-ui, -apple-system, sans-serif;
             -webkit-print-color-adjust: exact !important;
@@ -369,14 +490,24 @@ export function openStandalonePrintWindow(element: HTMLElement, domain: string =
             visibility: visible !important;
           }
           @page {
-            size: A4;
-            margin: 12mm;
+            size: A4 portrait;
+            margin: 10mm;
+          }
+          .canonical-a4-canvas,
+          [data-pdf-paper="true"] {
+            width: 794px !important;
+            min-width: 794px !important;
+            max-width: 794px !important;
+            margin: 0 auto !important;
+            padding: 0 !important;
+            -webkit-print-color-adjust: exact !important;
+            print-color-adjust: exact !important;
           }
           @media print {
             html, body {
               margin: 0 !important;
               padding: 0 !important;
-              background-color: #0D0E11 !important;
+              background-color: #07090E !important;
               color: #F3F4F6 !important;
               -webkit-print-color-adjust: exact !important;
               print-color-adjust: exact !important;
@@ -392,8 +523,8 @@ export function openStandalonePrintWindow(element: HTMLElement, domain: string =
           }
         </style>
       </head>
-      <body style="background-color:#0D0E11;color:#F3F4F6;">
-        <div style="width: 100%; max-width: 920px; margin: 0 auto; padding: 12px;">
+      <body style="background-color:#07090E;color:#F3F4F6;">
+        <div style="width: 794px; min-width: 794px; max-width: 794px; margin: 0 auto; padding: 8px 0;">
           ${htmlContent}
         </div>
         <script>

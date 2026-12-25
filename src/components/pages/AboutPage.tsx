@@ -15,7 +15,13 @@ import {
   FileText,
 } from "lucide-react";
 import { SpecularCard } from "@/components/SpecularCard";
-import { LEGAL } from "@/lib/legal";
+import {
+  HeroEntrance,
+  RevealSection,
+  StaggerGrid,
+  StaggerItem,
+} from "@/components/MotionPrimitives";
+import { LEGAL, openGrievancePortalModal } from "@/lib/legal";
 
 /**
  * Immutable verified founder portrait & profile constants — hardcoded in source with zero runtime mutation or override paths.
@@ -50,39 +56,39 @@ const FIRM_CORE_PILLARS = Object.freeze([
   Object.freeze({
     number: "03",
     title: "PoliTech & Election Data Compliance Systems",
-    detail: "Electoral ad-tracker forensics, paid-for-by disclosures & multilingual voter notices.",
+    detail: "Electoral ad-tracker detection, paid-for-by disclosures & multilingual voter notices.",
     icon: Landmark,
   }),
   Object.freeze({
     number: "04",
     title: "Cloud-Based Digital Office & Legal Drafting Automation",
-    detail: "Statute-locked privacy notices, grievance charters & audit-grade PDF certification.",
+    detail: "Statute-locked privacy notices, grievance charters & audit-ready PDF reports.",
     icon: FileText,
   }),
 ] as const);
 
 export function AboutPage() {
   return (
-    <div className="w-full max-w-[1440px] mx-auto px-4 sm:px-6 lg:px-12 py-12 space-y-12">
+    <div className="w-full max-w-[1440px] mx-auto px-4 sm:px-6 lg:px-12 py-10 pb-24 md:pb-16 space-y-12">
       {/* Header */}
-      <div className="border-b border-[#262932] pb-8 space-y-4">
-        <div className="inline-flex items-center gap-2 rounded border border-[#C9A227]/40 bg-[#C9A227]/10 px-3 py-1 text-xs font-mono font-bold text-[#C9A227]">
-          <Building2 className="h-4 w-4" /> ASJI WEB AND LEGAL SOLUTION
+      <HeroEntrance className="border-b border-[#C59B27]/20 pb-8 space-y-3.5">
+        <div className="inline-flex items-center gap-2 font-mono text-xs font-bold uppercase tracking-[0.18em] text-[#C59B27]">
+          <Building2 className="h-4 w-4 shrink-0" />
+          <span>ASJi Web and Legal Solution</span>
         </div>
-        <h1 className="font-display text-3xl sm:text-5xl font-bold tracking-tight text-[#FAF8F5] max-w-4xl">
-          Where Law Meets Innovation — Sovereign Data Privacy, Cyber Compliance &amp; Legal-Tech
-          Infrastructure
+        <h1 className="font-display font-bold tracking-tight text-[#FAF8F5] max-w-4xl">
+          Where Law Meets Engineering — Data Privacy, Cyber Compliance &amp; Legal-Tech Tools
         </h1>
-        <p className="text-sm sm:text-base text-muted-foreground font-sans max-w-3xl leading-relaxed">
-          Engineered in Jaipur, India to eliminate the divide between statutory privacy
-          jurisprudence and production web infrastructure across 15 sovereign global frameworks.
+        <p className="text-sm sm:text-base text-zinc-300 font-sans max-w-3xl leading-relaxed">
+          Built in Jaipur, India to bridge statutory privacy requirements and production web
+          engineering across 15 global frameworks.
         </p>
-      </div>
+      </HeroEntrance>
 
       {/* Founder Spotlight & Executive Desk Grid */}
-      <div className="grid gap-8 lg:grid-cols-12 items-stretch">
+      <RevealSection className="grid gap-8 lg:grid-cols-12 items-stretch">
         {/* Founder Spotlight Card (8 cols on lg) */}
-        <SpecularCard className="lg:col-span-8 rounded-2xl border border-[#262932] bg-[#15171C] p-6 sm:p-8">
+        <SpecularCard className="glass-surface lg:col-span-8 p-6 sm:p-8">
           <div className="grid gap-6 md:grid-cols-12 items-start">
             {/* Immutable Executive Portrait Frame (aspect-[4/5], double hairline gold border + corner ticks + studio vignette) */}
             <div className="md:col-span-5 flex flex-col items-center">
@@ -128,7 +134,7 @@ export function AboutPage() {
                   <div className="pointer-events-none absolute top-3.5 right-3.5 z-30 inline-flex items-center gap-1 rounded border border-[#C9A227]/50 bg-[#0D0E11]/85 px-2 py-0.5 backdrop-blur-sm">
                     <ShieldCheck className="h-3 w-3 text-[#C9A227]" />
                     <span className="font-mono text-[8.5px] font-bold uppercase tracking-widest text-[#C9A227]">
-                      Verified Founder
+                      Founder
                     </span>
                   </div>
 
@@ -216,11 +222,10 @@ export function AboutPage() {
                 Arush Sharma founded{" "}
                 <strong className="text-[#FAF8F5]">ASJi Web and Legal Solution</strong> in Jaipur,
                 India, to bridge statutory data protection law and production web engineering.
-                Specializing in global privacy architectures, cyber law, and automated compliance
-                systems, he leads the engineering of ASJi One—enabling enterprises, digital
-                platforms, and political campaigns to audit telemetry, neutralize regulatory
-                exposure, and deploy statute-locked compliance infrastructure across 15 sovereign
-                jurisdictions.
+                Focusing on global privacy architectures, cyber law, and automated technical checks,
+                he leads ASJi One—helping enterprises, digital platforms, and political campaigns
+                identify telemetry gaps, assess regulatory exposure, and implement practical privacy
+                controls across 15 jurisdictions.
               </p>
 
               {/* Strict Legal-Tech, Cyber & Privacy Credentials Only */}
@@ -233,7 +238,7 @@ export function AboutPage() {
                   {FOUNDER_CREDENTIALS.map((credential) => (
                     <li
                       key={credential}
-                      className="flex items-start gap-2.5 rounded-lg border border-[#262932] bg-[#0D0E11] px-3 py-2 text-zinc-200"
+                      className="glass-inset flex items-start gap-2.5 px-3 py-2 text-zinc-200"
                     >
                       <ShieldCheck className="h-4 w-4 text-[#10B981] shrink-0 mt-0.5" />
                       <span className="leading-snug">{credential}</span>
@@ -246,16 +251,16 @@ export function AboutPage() {
         </SpecularCard>
 
         {/* Direct Executive Desk & Verified Channels (4 cols on lg) */}
-        <SpecularCard className="lg:col-span-4 rounded-2xl border border-[#262932] bg-[#15171C] p-6 sm:p-8 flex flex-col justify-between space-y-6">
+        <SpecularCard className="glass-surface lg:col-span-4 p-6 sm:p-8 flex flex-col justify-between space-y-6">
           <div className="space-y-5">
-            <div className="flex items-center gap-3 border-b border-[#262932] pb-4">
-              <Scale className="h-5 w-5 text-[#C9A227]" />
+            <div className="flex items-center gap-3 border-b border-[#C59B27]/20 pb-4">
+              <Scale className="h-5 w-5 text-[#C59B27]" />
               <h2 className="font-display text-xl font-bold text-[#FAF8F5]">
-                Executive Desk &amp; Direct Contact
+                Advisory Desk &amp; Direct Contact
               </h2>
             </div>
 
-            <p className="text-xs sm:text-sm text-muted-foreground font-sans leading-relaxed">
+            <p className="text-xs sm:text-sm text-zinc-300 font-sans leading-relaxed">
               For enterprise privacy retainers, multi-jurisdiction compliance engineering, or
               PoliTech election audits, reach our legal-tech desk directly:
             </p>
@@ -263,13 +268,11 @@ export function AboutPage() {
             <div className="space-y-3 font-mono text-xs">
               <a
                 href={`mailto:${LEGAL.contactEmail}`}
-                className="flex items-center gap-3 rounded-lg border border-[#262932] bg-[#0D0E11] p-3.5 text-[#FAF8F5] hover:border-[#C9A227]/50 transition-colors"
+                className="glass-inset flex items-center gap-3 p-3.5 text-[#FAF8F5] hover:border-[#C59B27]/55 transition-colors"
               >
-                <Mail className="h-4 w-4 text-[#C9A227] shrink-0" />
+                <Mail className="h-4 w-4 text-[#C59B27] shrink-0" />
                 <div className="min-w-0">
-                  <span className="text-muted-foreground block text-[10px]">
-                    Official Compliance Email
-                  </span>
+                  <span className="text-zinc-400 block text-[10px]">Official Compliance Email</span>
                   <span className="font-bold text-xs sm:text-sm truncate block">
                     {LEGAL.contactEmail}
                   </span>
@@ -278,26 +281,22 @@ export function AboutPage() {
 
               <a
                 href="tel:+918290841179"
-                className="flex items-center gap-3 rounded-lg border border-[#262932] bg-[#0D0E11] p-3.5 text-[#FAF8F5] hover:border-[#C9A227]/50 transition-colors tabular-nums"
+                className="glass-inset flex items-center gap-3 p-3.5 text-[#FAF8F5] hover:border-[#C59B27]/55 transition-colors tabular-nums"
               >
-                <Phone className="h-4 w-4 text-[#C9A227] shrink-0" />
+                <Phone className="h-4 w-4 text-[#C59B27] shrink-0" />
                 <div>
-                  <span className="text-muted-foreground block text-[10px]">
-                    Executive Helpline 01
-                  </span>
+                  <span className="text-zinc-400 block text-[10px]">Direct Line 01</span>
                   <span className="font-bold text-sm">+91 8290841179</span>
                 </div>
               </a>
 
               <a
                 href="tel:+919461584298"
-                className="flex items-center gap-3 rounded-lg border border-[#262932] bg-[#0D0E11] p-3.5 text-[#FAF8F5] hover:border-[#C9A227]/50 transition-colors tabular-nums"
+                className="glass-inset flex items-center gap-3 p-3.5 text-[#FAF8F5] hover:border-[#C59B27]/55 transition-colors tabular-nums"
               >
-                <Phone className="h-4 w-4 text-[#C9A227] shrink-0" />
+                <Phone className="h-4 w-4 text-[#C59B27] shrink-0" />
                 <div>
-                  <span className="text-muted-foreground block text-[10px]">
-                    Executive Helpline 02
-                  </span>
+                  <span className="text-zinc-400 block text-[10px]">Direct Line 02</span>
                   <span className="font-bold text-sm">+91 9461584298</span>
                 </div>
               </a>
@@ -306,51 +305,48 @@ export function AboutPage() {
                 href={LEGAL.linkedin.url}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="flex items-center justify-between gap-3 rounded-lg border border-[#262932] bg-[#0D0E11] p-3.5 text-[#FAF8F5] hover:border-[#C9A227]/50 transition-colors"
+                className="glass-inset flex items-center justify-between gap-3 p-3.5 text-[#FAF8F5] hover:border-[#C59B27]/55 transition-colors"
               >
                 <div className="flex items-center gap-3 min-w-0">
-                  <Linkedin className="h-4 w-4 text-[#C9A227] shrink-0" />
+                  <Linkedin className="h-4 w-4 text-[#C59B27] shrink-0" />
                   <div className="min-w-0">
-                    <span className="text-muted-foreground block text-[10px]">
-                      Firm LinkedIn Page
-                    </span>
+                    <span className="text-zinc-400 block text-[10px]">Firm LinkedIn Page</span>
                     <span className="font-bold text-xs truncate block">
                       ASJi Web and Legal Solution
                     </span>
                   </div>
                 </div>
-                <ExternalLink className="h-3.5 w-3.5 text-[#C9A227] shrink-0" />
+                <ExternalLink className="h-3.5 w-3.5 text-[#C59B27] shrink-0" />
               </a>
             </div>
           </div>
 
-          <div className="pt-4 border-t border-[#262932] flex items-center justify-between gap-2 font-mono text-xs text-muted-foreground">
+          <div className="pt-4 border-t border-[#C59B27]/20 flex items-center justify-between gap-2 font-mono text-xs text-zinc-400">
             <span className="inline-flex items-center gap-1.5">
-              <Lock className="h-3.5 w-3.5 text-[#C9A227]" />
-              www.asji.online
+              <Lock className="h-3.5 w-3.5 text-[#C59B27]" />
+              <span>Jaipur · India</span>
             </span>
-            <a
-              href={LEGAL.website.url}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="text-[#C9A227] hover:underline inline-flex items-center gap-1 whitespace-nowrap"
+            <button
+              type="button"
+              onClick={() => openGrievancePortalModal("Grievance")}
+              className="text-[#C59B27] hover:text-[#DFB842] hover:underline inline-flex items-center gap-1 whitespace-nowrap cursor-pointer"
             >
-              <span>Visit Portal</span>
+              <span>Grievance Portal (Sec. 13)</span>
               <ExternalLink className="h-3.5 w-3.5" />
-            </a>
+            </button>
           </div>
         </SpecularCard>
-      </div>
+      </RevealSection>
 
       {/* Company Profile — Core Legal-Tech & Privacy Pillars */}
-      <section className="space-y-6">
-        <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-3 border-b border-[#262932] pb-4">
+      <RevealSection className="space-y-6">
+        <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-3 border-b border-[#C59B27]/20 pb-4">
           <div>
-            <span className="font-mono text-xs font-bold uppercase tracking-wider text-[#C9A227]">
+            <span className="font-mono text-xs font-bold uppercase tracking-wider text-[#C59B27]">
               Firm Architecture · ASJi Web and Legal Solution
             </span>
-            <h2 className="font-display text-2xl sm:text-3xl font-bold text-[#FAF8F5] mt-1">
-              Four Pillars of Sovereign Legal-Tech Infrastructure
+            <h2 className="font-display font-bold text-[#FAF8F5] mt-1">
+              Core Engineering &amp; Compliance Focus
             </h2>
           </div>
           <span className="font-mono text-xs text-zinc-400">
@@ -358,35 +354,34 @@ export function AboutPage() {
           </span>
         </div>
 
-        <div className="grid gap-6 grid-cols-1 md:grid-cols-2 lg:grid-cols-4">
+        <StaggerGrid className="grid gap-6 grid-cols-1 md:grid-cols-2 lg:grid-cols-4">
           {FIRM_CORE_PILLARS.map((pillar) => {
             const Icon = pillar.icon;
             return (
-              <SpecularCard
-                key={pillar.number}
-                className="rounded-xl border border-[#262932] bg-[#15171C] p-6 space-y-3 flex flex-col justify-between"
-              >
-                <div className="space-y-3">
-                  <div className="flex items-center justify-between">
-                    <div className="flex h-10 w-10 items-center justify-center rounded-lg border border-[#C9A227]/35 bg-[#0D0E11] text-[#C9A227]">
-                      <Icon className="h-5 w-5" />
+              <StaggerItem key={pillar.number}>
+                <SpecularCard className="glass-surface h-full p-6 space-y-3 flex flex-col justify-between">
+                  <div className="space-y-3">
+                    <div className="flex items-center justify-between">
+                      <div className="flex h-10 w-10 items-center justify-center rounded-lg border border-[#C59B27]/35 bg-[#07090E]/60 text-[#C59B27]">
+                        <Icon className="h-5 w-5" />
+                      </div>
+                      <span className="font-mono text-xs font-bold text-[#C59B27]">
+                        {pillar.number}
+                      </span>
                     </div>
-                    <span className="font-mono text-xs font-bold text-[#C9A227]">
-                      {pillar.number}
-                    </span>
+                    <h3 className="font-display text-lg font-bold text-[#FAF8F5] leading-snug">
+                      {pillar.title}
+                    </h3>
+                    <p className="font-sans text-xs text-zinc-300 leading-relaxed">
+                      {pillar.detail}
+                    </p>
                   </div>
-                  <h3 className="font-display text-lg font-bold text-[#FAF8F5] leading-snug">
-                    {pillar.title}
-                  </h3>
-                  <p className="font-sans text-xs text-muted-foreground leading-relaxed">
-                    {pillar.detail}
-                  </p>
-                </div>
-              </SpecularCard>
+                </SpecularCard>
+              </StaggerItem>
             );
           })}
-        </div>
-      </section>
+        </StaggerGrid>
+      </RevealSection>
     </div>
   );
 }

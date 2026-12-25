@@ -74,8 +74,8 @@ export const Route = createFileRoute("/legal/privacy")({
 
       <LegalSection title="5. Your Statutory Rights (DPDP Act 2023 & GDPR)">
         <p>
-          Under the Digital Personal Data Protection Act, 2023 and EU GDPR, you have guaranteed
-          statutory rights:
+          Under the Digital Personal Data Protection Act, 2023 and EU GDPR, you have statutory data
+          principal rights:
         </p>
         <ul className="list-disc pl-5 space-y-1 mt-2">
           <li>

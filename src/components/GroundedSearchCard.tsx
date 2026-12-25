@@ -1,5 +1,6 @@
 import { Globe, Search, ExternalLink, ShieldCheck, CheckCircle2 } from "lucide-react";
 import type { GroundingInfo } from "@/lib/audit-types";
+import { safeExternalHref } from "@/lib/safe-url";
 
 interface GroundedSearchCardProps {
   grounding?: GroundingInfo;
@@ -69,7 +70,7 @@ export function GroundedSearchCard({ grounding }: GroundedSearchCardProps) {
             {grounding.sources.map((src, i) => (
               <a
                 key={i}
-                href={src.uri}
+                href={safeExternalHref(src.uri)}
                 target="_blank"
                 rel="noopener noreferrer"
                 className="group flex items-start justify-between gap-2 rounded-md border border-[#262932] bg-[#0D0E11] p-2.5 text-xs transition-colors hover:border-[#C9A227]"

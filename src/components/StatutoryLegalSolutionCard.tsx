@@ -153,7 +153,7 @@ ${solution.sampleRectificationRoadmap}
   return (
     <div
       id="statutory-legal-solution-section"
-      className="surface-panel rounded-md border border-[#262932] bg-[#15171C] p-5 sm:p-8 font-sans mt-8 space-y-8"
+      className="surface-panel rounded-2xl p-5 sm:p-8 font-sans mt-8 space-y-8"
     >
       {/* Top Title & Legal Authority Header */}
       <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 border-b border-[#262932] pb-6">

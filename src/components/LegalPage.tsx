@@ -1,6 +1,5 @@
 import { Link } from "@tanstack/react-router";
 import type { ReactNode } from "react";
-import { ASJiVectorLogo } from "./ASJiVectorLogo";
 import { LEGAL } from "@/lib/legal";
 import { Footer } from "@/components/Footer";
 
@@ -27,32 +26,14 @@ export function LegalPage({
 }) {
   return (
     <div className="min-h-screen bg-[#0D0E11] text-[#F4F4F5]">
-      <header className="mobile-floating-header mx-auto flex max-w-4xl items-center justify-between px-5 py-6 border-b border-[#262932]">
+      <main className="mx-auto max-w-4xl px-5 pt-10 pb-20">
         <Link
           to="/"
-          className="group flex items-center gap-3.5 transition-opacity hover:opacity-90"
+          className="inline-flex items-center gap-2 text-xs font-sans font-medium text-[#C9A227] hover:text-[#DFB842] transition-colors mb-6"
         >
-          <div className="relative h-10 w-10 shrink-0 overflow-hidden rounded-md border border-[#C9A227]/50 bg-[#0D0E11] p-0.5">
-            <ASJiVectorLogo className="h-full w-full" idSuffix="legal_page" />
-          </div>
-          <div className="leading-tight">
-            <p className="font-display text-2xl tracking-tight text-[#F4F4F5] font-bold">
-              ASJi One
-            </p>
-            <p className="text-[10px] uppercase tracking-[0.22em] text-[#C9A227] font-mono font-medium">
-              Statutory Counsel
-            </p>
-          </div>
+          ← Back to Scanner
         </Link>
-        <Link
-          to="/"
-          className="rounded-md border border-[#262932] bg-[#15171C] px-4 py-2 text-[11px] font-mono uppercase tracking-[0.16em] text-[#C9A227] transition-colors hover:border-[#C9A227]"
-        >
-          Back to Scanner
-        </Link>
-      </header>
 
-      <main className="mobile-header-spacing mx-auto max-w-4xl px-5 pt-10 pb-20">
         <h1 className="font-display text-3xl font-bold text-[#F4F4F5] sm:text-4xl">{title}</h1>
         <p className="mt-3 max-w-2xl text-sm leading-relaxed text-[#A1A1AA]">{intro}</p>
         <p className="mt-2 font-mono text-[11px] uppercase tracking-[0.16em] text-[#71717A]">

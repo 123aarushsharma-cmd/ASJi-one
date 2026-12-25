@@ -20,6 +20,8 @@ import {
 import { fetchWorldLaws, seedWorldLawsToFirestore } from "@/lib/firestore-service";
 import { WORLD_LAWS_DATA, type WorldLaw } from "@/lib/world-laws-data";
 import { SpecularCard } from "./SpecularCard";
+import { StaggerGrid, StaggerItem } from "./MotionPrimitives";
+import { safeExternalHref } from "@/lib/safe-url";
 
 const WORLD_LAW_TO_FRAMEWORK_ID: Record<string, string> = {
   "india-dpdp": "ind-dpdp",
@@ -164,24 +166,20 @@ export function WorldLawsAtlas({ selectedFramework, onSelectFramework }: WorldLa
     typeof hours === "number" ? `${hours} Hours Maximum` : hours;
 
   return (
-    <section
-      id="laws-atlas"
-      className="surface-panel my-16 scroll-mt-8 rounded-md border border-[#262932] bg-[#15171C] p-6 sm:p-8 md:p-10"
-    >
+    <section id="laws-atlas" className="glass-surface my-10 scroll-mt-8 p-5 sm:p-8 md:p-10">
       {/* Header */}
-      <div className="flex flex-col items-start justify-between gap-4 border-b border-[#262932] pb-6 lg:flex-row lg:items-center">
+      <div className="flex flex-col items-start justify-between gap-4 border-b border-[#C59B27]/20 pb-6 lg:flex-row lg:items-center">
         <div>
-          <span className="inline-flex items-center gap-2 font-mono text-xs font-semibold tracking-wider text-[#C9A227] uppercase">
+          <span className="inline-flex items-center gap-2 font-mono text-xs font-semibold tracking-wider text-[#C59B27] uppercase">
             <Globe className="h-4 w-4" />
-            <span>Master Jurisdiction Directory · 15 Sovereign Statutes</span>
+            <span>Master Jurisdiction Directory · 15 Statutory Frameworks</span>
           </span>
-          <h2 className="mt-2 font-display text-2xl font-bold tracking-tight text-[#FAF8F5] sm:text-3xl lg:text-4xl">
-            Sovereign Privacy &amp; Regulatory Atlas
+          <h2 className="mt-2 font-display font-bold tracking-tight text-[#FAF8F5]">
+            Global Privacy &amp; Regulatory Atlas
           </h2>
-          <p className="mt-1.5 font-sans text-xs sm:text-sm text-muted-foreground max-w-3xl">
-            Select any sovereign mandate below to immediately set the active audit standard in the
-            domain scanner and inspect its regulator, statutory articles, breach timeline, and
-            maximum fine ceiling.
+          <p className="mt-1.5 font-sans text-xs sm:text-sm text-zinc-300 max-w-3xl">
+            Select a jurisdiction below to set the active framework in the domain scanner and review
+            its regulator, statutory articles, breach notification window, and maximum fine ceiling.
           </p>
         </div>
 
@@ -191,7 +189,7 @@ export function WorldLawsAtlas({ selectedFramework, onSelectFramework }: WorldLa
             type="button"
             onClick={handleManualSync}
             disabled={isSyncing}
-            className="flex items-center gap-2 rounded-md border border-[#C9A227]/40 bg-[#0D0E11] px-4 py-2 font-mono text-xs font-bold text-[#C9A227] hover:border-[#C9A227] hover:bg-[#C9A227]/10 transition-colors disabled:opacity-50 cursor-pointer"
+            className="flex items-center gap-2 rounded-md border border-[#C59B27]/40 bg-[#07090E]/80 px-4 py-2 font-mono text-xs font-bold text-[#C59B27] hover:border-[#C59B27] hover:bg-[#C59B27]/10 transition-colors disabled:opacity-50 cursor-pointer"
           >
             <Database className="h-3.5 w-3.5" />
             <span>{isSyncing ? "Syncing Repository..." : "Sync Statutory Repository"}</span>
@@ -200,7 +198,7 @@ export function WorldLawsAtlas({ selectedFramework, onSelectFramework }: WorldLa
       </div>
 
       {/* Region Filter Tabs & Search */}
-      <div className="mt-6 flex flex-col gap-4 border-b border-[#262932] pb-6 lg:flex-row lg:items-center lg:justify-between">
+      <div className="mt-6 flex flex-col gap-4 border-b border-[#C59B27]/20 pb-6 lg:flex-row lg:items-center lg:justify-between">
         <div
           className="flex flex-wrap items-center gap-2"
           role="tablist"
@@ -217,15 +215,15 @@ export function WorldLawsAtlas({ selectedFramework, onSelectFramework }: WorldLa
                 onClick={() => setSelectedRegion(reg.value)}
                 className={`relative rounded-md px-3.5 py-1.5 font-mono text-xs font-semibold transition-colors cursor-pointer ${
                   isTabActive
-                    ? "text-[#0D0E11]"
-                    : "border border-[#262932] bg-[#0D0E11] text-muted-foreground hover:border-[#C9A227]/50 hover:text-foreground"
+                    ? "text-[#07090E]"
+                    : "border border-[#C59B27]/22 bg-[#07090E]/80 text-zinc-300 hover:border-[#C59B27]/55 hover:text-foreground"
                 }`}
               >
                 {isTabActive && (
                   <motion.span
                     layoutId="atlasRegionTab"
                     transition={{ duration: 0.26, ease: [0.16, 1, 0.3, 1] }}
-                    className="absolute inset-0 rounded-md bg-[#C9A227] border border-[#C9A227]"
+                    className="absolute inset-0 rounded-md bg-[#C59B27] border border-[#C59B27]"
                   />
                 )}
                 <span className="relative z-10">{reg.label}</span>
@@ -235,13 +233,13 @@ export function WorldLawsAtlas({ selectedFramework, onSelectFramework }: WorldLa
         </div>
 
         <div className="relative w-full lg:w-72">
-          <Search className="absolute top-1/2 left-3 h-3.5 w-3.5 -translate-y-1/2 text-[#C9A227]" />
+          <Search className="absolute top-1/2 left-3 h-3.5 w-3.5 -translate-y-1/2 text-[#C59B27]" />
           <input
             type="text"
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
             placeholder="Search country, law, regulator, penalty..."
-            className="w-full rounded-md border border-[#262932] bg-[#0D0E11] py-2 pr-14 pl-9 font-mono text-xs text-foreground placeholder:text-muted-foreground/60 outline-none transition-colors focus:border-[#C9A227]"
+            className="w-full rounded-md border border-[#C59B27]/24 bg-[#07090E]/80 py-2 pr-14 pl-9 font-mono text-base sm:text-xs text-foreground placeholder:text-zinc-500 outline-none transition-colors focus:border-[#C59B27]"
           />
           {searchQuery && (
             <button
@@ -267,10 +265,10 @@ export function WorldLawsAtlas({ selectedFramework, onSelectFramework }: WorldLa
         </div>
 
         {filteredLaws.length === 0 ? (
-          <div className="rounded-md border border-[#262932] bg-[#0D0E11] p-8 text-center">
+          <div className="glass-inset rounded-xl p-8 text-center">
             <Scale className="mx-auto h-7 w-7 text-[#C9A227]" />
             <p className="mt-2 font-mono text-xs text-muted-foreground">
-              No sovereign jurisdictions matched &ldquo;{searchQuery}&rdquo;
+              No statutory jurisdictions matched &ldquo;{searchQuery}&rdquo;
             </p>
             <button
               type="button"
@@ -278,94 +276,97 @@ export function WorldLawsAtlas({ selectedFramework, onSelectFramework }: WorldLa
                 setSearchQuery("");
                 setSelectedRegion("ALL");
               }}
-              className="mt-3 rounded-md border border-[#C9A227]/40 bg-[#15171C] px-3 py-1.5 font-mono text-xs text-[#C9A227] cursor-pointer"
+              className="mt-3 rounded-md border border-[#C9A227]/40 bg-[#0A0E17]/75 px-3 py-1.5 font-mono text-xs text-[#C9A227] cursor-pointer"
             >
               Reset Filter
             </button>
           </div>
         ) : (
-          <div className="grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-3">
+          <StaggerGrid className="grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-3">
             {filteredLaws.map((law) => {
               const isSelected = law.id === activeLaw.id;
               return (
-                <SpecularCard
-                  as="button"
-                  key={law.id}
-                  type="button"
-                  onClick={() => handleSelectJurisdiction(law)}
-                  className={`group flex flex-col justify-between rounded-md border p-5 text-left cursor-pointer ${
-                    isSelected
-                      ? "border-[#C9A227] bg-[#0D0E11] ring-1 ring-[#C9A227]"
-                      : "border-[#262932] bg-[#0D0E11] hover:border-[#C9A227]/60"
-                  }`}
-                >
-                  <div>
-                    <div className="flex items-center justify-between gap-2">
-                      <span className="inline-flex items-center justify-center rounded border border-[#262932] bg-[#15171C] px-2 py-0.5 font-mono text-xs font-bold text-[#C9A227] tracking-wider">
-                        {law.flag}
-                      </span>
-                      <span className="font-mono text-[10px] uppercase tracking-wider text-zinc-400">
-                        {law.region}
-                      </span>
+                <StaggerItem key={law.id}>
+                  <SpecularCard
+                    as="button"
+                    type="button"
+                    onClick={() => handleSelectJurisdiction(law)}
+                    className={`group flex h-full w-full flex-col justify-between glass-inset rounded-xl p-5 text-left cursor-pointer transition-colors ${
+                      isSelected
+                        ? "!border-[#C9A227] ring-1 ring-[#C9A227]"
+                        : "hover:border-[#C9A227]/60"
+                    }`}
+                  >
+                    <div>
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="inline-flex items-center justify-center rounded border border-white/15 bg-[#0A0E17]/65 px-2 py-0.5 font-mono text-xs font-bold text-[#C9A227] tracking-wider">
+                          {law.flag}
+                        </span>
+                        <span className="font-mono text-[10px] uppercase tracking-wider text-zinc-400">
+                          {law.region}
+                        </span>
+                      </div>
+
+                      <h3
+                        className={`mt-3 font-display text-base font-bold transition-colors ${
+                          isSelected
+                            ? "text-[#C9A227]"
+                            : "text-[#FAF8F5] group-hover:text-[#C9A227]"
+                        }`}
+                      >
+                        {law.country} — {law.acronym}
+                      </h3>
+
+                      <p className="mt-1 font-sans text-xs leading-relaxed text-zinc-400">
+                        {law.lawName}
+                      </p>
+
+                      <p className="mt-2.5 font-sans text-xs text-zinc-400">
+                        Regulator: <strong className="text-zinc-200">{law.governingBody}</strong>
+                      </p>
                     </div>
 
-                    <h3
-                      className={`mt-3 font-display text-base font-bold transition-colors ${
-                        isSelected ? "text-[#C9A227]" : "text-[#FAF8F5] group-hover:text-[#C9A227]"
-                      }`}
-                    >
-                      {law.country} — {law.acronym}
-                    </h3>
+                    <div className="mt-4 space-y-2.5 border-t border-[#262932] pt-3 font-mono">
+                      <div className="flex items-baseline justify-between gap-2 text-[11px]">
+                        <span className="text-zinc-500 uppercase text-[10px] shrink-0">
+                          Breach SLA
+                        </span>
+                        <span className="text-zinc-200 font-semibold text-right">
+                          {formatBreachTimeline(law.breachNotificationHours)}
+                        </span>
+                      </div>
 
-                    <p className="mt-1 font-sans text-xs leading-relaxed text-zinc-400">
-                      {law.lawName}
-                    </p>
+                      <div className="text-[11px] leading-snug">
+                        <span className="block text-[10px] uppercase text-zinc-500">
+                          Maximum Fine Ceiling
+                        </span>
+                        <span className="mt-0.5 block font-semibold text-[#EF4444]">
+                          {law.maxPenalty}
+                        </span>
+                      </div>
 
-                    <p className="mt-2.5 font-sans text-xs text-zinc-400">
-                      Regulator: <strong className="text-zinc-200">{law.governingBody}</strong>
-                    </p>
-                  </div>
-
-                  <div className="mt-4 space-y-2.5 border-t border-[#262932] pt-3 font-mono">
-                    <div className="flex items-baseline justify-between gap-2 text-[11px]">
-                      <span className="text-zinc-500 uppercase text-[10px] shrink-0">
-                        Breach SLA
-                      </span>
-                      <span className="text-zinc-200 font-semibold text-right">
-                        {formatBreachTimeline(law.breachNotificationHours)}
-                      </span>
+                      <div className="flex items-center justify-between border-t border-[#262932]/80 pt-2.5 text-[11px]">
+                        <span className="inline-flex items-center gap-1.5 font-semibold text-[#C9A227]">
+                          {isSelected ? (
+                            <>
+                              <CheckCircle2 className="h-3.5 w-3.5 text-[#10B981]" />
+                              <span className="text-[#10B981]">Active in Scanner</span>
+                            </>
+                          ) : (
+                            <>
+                              <span>Select &amp; Inspect</span>
+                              <ArrowRight className="h-3.5 w-3.5" />
+                            </>
+                          )}
+                        </span>
+                        <span className="text-[10px] text-zinc-500">{law.status}</span>
+                      </div>
                     </div>
-
-                    <div className="text-[11px] leading-snug">
-                      <span className="block text-[10px] uppercase text-zinc-500">
-                        Maximum Fine Ceiling
-                      </span>
-                      <span className="mt-0.5 block font-semibold text-[#EF4444]">
-                        {law.maxPenalty}
-                      </span>
-                    </div>
-
-                    <div className="flex items-center justify-between border-t border-[#262932]/80 pt-2.5 text-[11px]">
-                      <span className="inline-flex items-center gap-1.5 font-semibold text-[#C9A227]">
-                        {isSelected ? (
-                          <>
-                            <CheckCircle2 className="h-3.5 w-3.5 text-[#10B981]" />
-                            <span className="text-[#10B981]">Active in Scanner</span>
-                          </>
-                        ) : (
-                          <>
-                            <span>Select &amp; Inspect</span>
-                            <ArrowRight className="h-3.5 w-3.5" />
-                          </>
-                        )}
-                      </span>
-                      <span className="text-[10px] text-zinc-500">{law.status}</span>
-                    </div>
-                  </div>
-                </SpecularCard>
+                  </SpecularCard>
+                </StaggerItem>
               );
             })}
-          </div>
+          </StaggerGrid>
         )}
       </div>
 
@@ -399,7 +400,7 @@ export function WorldLawsAtlas({ selectedFramework, onSelectFramework }: WorldLa
 
           <div className="flex flex-wrap items-center gap-2.5">
             <a
-              href={activeLaw.officialPortal}
+              href={safeExternalHref(activeLaw.officialPortal)}
               target="_blank"
               rel="noopener noreferrer"
               className="flex items-center gap-1.5 rounded-md border border-[#E5DEC9] bg-white px-3 py-1.5 font-mono text-xs text-[#18181B] hover:border-[#C9A227] transition-colors"

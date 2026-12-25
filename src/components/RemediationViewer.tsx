@@ -125,17 +125,17 @@ export function RemediationViewer({
   const hiddenLines = patchLines.slice(5).join("\n") || "# [Additional lines concealed...]";
 
   return (
-    <div className="surface-panel rounded-md border border-[#262932] bg-[#15171C] overflow-hidden p-5 sm:p-7 animate-in fade-in duration-300">
+    <div className="surface-panel rounded-2xl overflow-hidden p-5 sm:p-7 animate-in fade-in duration-300">
       {/* Header Banner */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-[#262932] pb-5">
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-white/10 pb-5">
         <div className="flex items-center gap-3">
-          <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-md bg-[#0D0E11] text-[#C9A227] border border-[#C9A227]/40">
+          <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-md bg-[#0A0E17]/80 text-[#C9A227] border border-[#C9A227]/40">
             <ShieldCheck className="h-6 w-6" />
           </div>
           <div>
             <div className="flex flex-wrap items-center gap-2">
               <h3 className="font-display text-xl font-bold text-[#FAF8F5]">
-                Automated Remediation Code Patches
+                Reference Remediation Code Patches
               </h3>
               {isUnlocked ? (
                 <span className="inline-flex items-center gap-1 rounded bg-[#10B981]/10 border border-[#10B981]/40 px-2.5 py-0.5 text-[10px] font-mono font-semibold text-[#10B981] uppercase tracking-wider">
@@ -148,7 +148,7 @@ export function RemediationViewer({
               )}
             </div>
             <p className="text-xs text-muted-foreground mt-0.5">
-              Production-ready engineering scripts, edge middleware, and client delivery pack for{" "}
+              Implementation templates, edge middleware configurations, and handover notes for{" "}
               <strong className="text-foreground">{report.target || "your domain"}</strong>
             </p>
           </div>
@@ -261,8 +261,8 @@ export function RemediationViewer({
 
           {/* Active Patch Display Card */}
           {currentPatch && (
-            <div className="rounded-md border border-[#262932] bg-[#0D0E11] p-4 sm:p-6 space-y-4">
-              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-[#262932] pb-3">
+            <div className="glass-inset rounded-xl p-4 sm:p-6 space-y-4">
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-white/10 pb-3">
                 <div>
                   <div className="flex items-center gap-2">
                     <h4 className="font-display text-base font-bold text-[#FAF8F5]">
@@ -376,14 +376,15 @@ export function RemediationViewer({
       {/* TAB 2: Client Handover Pack */}
       {activeTab === "handover" && (
         <div className="mt-6 space-y-4">
-          <div className="rounded-md border border-[#262932] bg-[#0D0E11] p-5 space-y-4">
-            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-[#262932] pb-3">
+          <div className="glass-inset rounded-xl p-5 space-y-4">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-white/10 pb-3">
               <div>
                 <h4 className="font-display text-base font-bold text-[#FAF8F5]">
-                  Official Client Handover Deliverable Document
+                  Client Handover Deliverable Document
                 </h4>
                 <p className="mt-1 text-xs text-muted-foreground">
-                  A turnkey compliance audit package formatted to deliver directly to clients.
+                  A structured compliance handover document formatted for engineering teams and
+                  clients.
                 </p>
               </div>
 
@@ -425,7 +426,7 @@ export function RemediationViewer({
                     Client Handover Deliverable Pack Locked
                   </h4>
                   <p className="mt-1.5 mx-auto max-w-lg text-xs font-sans text-muted-foreground leading-relaxed">
-                    Full white-label client handover documents and turnkey delivery packages are
+                    Full white-label client handover documents and implementation briefs are
                     unlocked upon purchasing the Code Patches (₹2,499/mo) or Enterprise Bundle.
                   </p>
                   <button

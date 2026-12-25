@@ -39,26 +39,37 @@ export function SavedAuditsDrawer({
   const purgeDbFn = useServerFn(purgeDatabase);
 
   const loadSavedAudits = useCallback(async () => {
+    if (!isAdmin || !fbUser) {
+      setAudits([]);
+      return;
+    }
     setLoading(true);
     try {
-      const data = await fetchAuditsFn();
+      const idToken = await fbUser.getIdToken();
+      const data = await fetchAuditsFn({ data: { idToken } });
       setAudits(data || []);
     } catch (err) {
       console.error("Failed to fetch saved audits", err);
+      toast.error("Administrator verification required to read server audit records.");
     } finally {
       setLoading(false);
     }
-  }, [fetchAuditsFn]);
+  }, [fetchAuditsFn, fbUser, isAdmin]);
 
   useEffect(() => {
-    if (open) {
+    if (open && isAdmin && fbUser) {
       loadSavedAudits();
     }
-  }, [open, loadSavedAudits]);
+  }, [open, isAdmin, fbUser, loadSavedAudits]);
 
   const handleSelect = async (id: string) => {
+    if (!isAdmin || !fbUser) {
+      toast.error("Master Administrator sign-in required to load server records.");
+      return;
+    }
     try {
-      const report = await fetchAuditByIdFn({ data: { id } });
+      const idToken = await fbUser.getIdToken();
+      const report = await fetchAuditByIdFn({ data: { id, idToken } });
       if (report) {
         onSelectAudit(report);
         setOpen(false);
@@ -98,7 +109,7 @@ export function SavedAuditsDrawer({
         <button className="inline-flex items-center gap-2 rounded-md border border-[#262932] bg-[#15171C] px-3 py-1.5 text-xs font-medium text-[#C9A227] hover:border-[#C9A227] transition-colors cursor-pointer whitespace-nowrap">
           <Database className="h-3.5 w-3.5" />
           <span>Backend Database</span>
-          {audits.length > 0 && (
+          {isAdmin && audits.length > 0 && (
             <span className="font-mono text-[11px] font-bold text-[#F4F4F5] tabular-nums">
               ({audits.length})
             </span>
@@ -133,14 +144,25 @@ export function SavedAuditsDrawer({
               variant="outline"
               size="sm"
               onClick={loadSavedAudits}
-              disabled={loading}
+              disabled={loading || !isAdmin}
               className="h-7 px-2 text-xs border-[#262932] bg-[#15171C] hover:border-[#C9A227]"
             >
               <RefreshCw className={`h-3 w-3 ${loading ? "animate-spin" : ""}`} />
             </Button>
           </div>
 
-          {loading ? (
+          {!isAdmin ? (
+            <div className="py-8 px-4 text-center space-y-2 rounded-md border border-[#262932] bg-[#0D0E11]">
+              <Lock className="h-5 w-5 text-[#C9A227] mx-auto" />
+              <p className="text-xs font-semibold text-[#F4F4F5]">
+                Verified Administrator Access Required
+              </p>
+              <p className="text-[11px] text-[#A1A1AA]">
+                Server-stored scan archives are restricted to authenticated administrators. Public
+                domain scanning remains open without sign-in.
+              </p>
+            </div>
+          ) : loading ? (
             <div className="py-8 text-center text-xs font-mono text-[#A1A1AA]">
               Reading backend database records...
             </div>

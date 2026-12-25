@@ -18,6 +18,8 @@ import {
   serverTimestamp,
   getDocs,
   deleteDoc,
+  query,
+  where,
 } from "firebase/firestore";
 import { auth, db } from "./firebase";
 
@@ -121,9 +123,9 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
           // safe fallback
         }
 
-        // Admin clearance check
+        // Admin clearance check (strictly requires verified email)
         let adminGranted = false;
-        if (isMasterAdminEmail(currentUser.email)) {
+        if (currentUser.emailVerified && isMasterAdminEmail(currentUser.email)) {
           adminGranted = true;
           try {
             const adminDocRef = doc(db, "admins", currentUser.uid);
@@ -140,15 +142,11 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
           } catch {
             // best effort
           }
-        } else {
+        } else if (currentUser.emailVerified) {
           try {
             const adminDocRef = doc(db, "admins", currentUser.uid);
             const adminSnap = await getDoc(adminDocRef);
-            if (
-              adminSnap.exists() &&
-              (currentUser.emailVerified ||
-                currentUser.providerData.some((p) => p.providerId === "google.com"))
-            ) {
+            if (adminSnap.exists()) {
               adminGranted = true;
             }
           } catch {
@@ -188,7 +186,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         { merge: true },
       );
 
-      if (isMasterAdminEmail(cred.user.email)) {
+      if (cred.user.emailVerified && isMasterAdminEmail(cred.user.email)) {
         setIsAdmin(true);
         const adminDocRef = doc(db, "admins", cred.user.uid);
         await setDoc(
@@ -218,7 +216,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       const userEmail = cred.user.email;
 
       let authorized = false;
-      if (isMasterAdminEmail(userEmail)) {
+      if (cred.user.emailVerified && isMasterAdminEmail(userEmail)) {
         authorized = true;
         const adminDocRef = doc(db, "admins", cred.user.uid);
         await setDoc(
@@ -231,7 +229,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
           },
           { merge: true },
         );
-      } else {
+      } else if (cred.user.emailVerified) {
         const adminDocRef = doc(db, "admins", cred.user.uid);
         const adminSnap = await getDoc(adminDocRef);
         if (adminSnap.exists()) {
@@ -242,11 +240,12 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       if (!authorized) {
         await signOut(auth);
         setIsAdmin(false);
-        const err = "Access denied: Account is not an authorized administrator.";
+        const err = "Access denied: Account is not a verified authorized administrator.";
         setAuthError(err);
         throw new Error(err);
       }
 
+      await cred.user.getIdToken(true);
       setIsAdmin(true);
       await logAdminActivity("ADMIN_GOOGLE_LOGIN_SUCCESS", { email: cred.user.email });
     } catch (error: unknown) {
@@ -264,7 +263,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       const cred = await signInWithEmailAndPassword(auth, cleanEmail, pass.trim());
 
       let authorized = false;
-      if (isMasterAdminEmail(cred.user.email)) {
+      if (cred.user.emailVerified && isMasterAdminEmail(cred.user.email)) {
         authorized = true;
         const adminDocRef = doc(db, "admins", cred.user.uid);
         await setDoc(
@@ -277,10 +276,10 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
           },
           { merge: true },
         );
-      } else {
+      } else if (cred.user.emailVerified) {
         const adminDocRef = doc(db, "admins", cred.user.uid);
         const adminSnap = await getDoc(adminDocRef);
-        if (adminSnap.exists() && cred.user.emailVerified) {
+        if (adminSnap.exists()) {
           authorized = true;
         }
       }
@@ -288,11 +287,12 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       if (!authorized) {
         await signOut(auth);
         setIsAdmin(false);
-        const err = "Access denied: Account is not an authorized administrator.";
+        const err = "Access denied: Account is not a verified authorized administrator.";
         setAuthError(err);
         throw new Error(err);
       }
 
+      await cred.user.getIdToken(true);
       setIsAdmin(true);
       await logAdminActivity("ADMIN_LOGIN_SUCCESS", { email: cred.user.email });
     } catch (error: unknown) {
@@ -313,13 +313,12 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         uid: cred.user.uid,
         email: cred.user.email,
         displayName: cleanEmail.split("@")[0],
-        role: "admin",
+        role: "user",
         createdAt: serverTimestamp(),
       });
 
-      let authorized = false;
-      if (isMasterAdminEmail(cred.user.email)) {
-        authorized = true;
+      const authorized = Boolean(cred.user.emailVerified && isMasterAdminEmail(cred.user.email));
+      if (authorized) {
         const adminDocRef = doc(db, "admins", cred.user.uid);
         await setDoc(
           adminDocRef,
@@ -333,6 +332,14 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         );
       }
       setIsAdmin(authorized);
+      if (!authorized) {
+        await signOut(auth);
+        const err =
+          "Account created. Email verification and administrator approval are required before accessing the admin console.";
+        setAuthError(err);
+        throw new Error(err);
+      }
+      await cred.user.getIdToken(true);
       await logAdminActivity("ADMIN_REGISTER_SUCCESS", { email: cred.user.email });
     } catch (error: unknown) {
       const msg = formatAuthErrorMessage(error);
@@ -361,9 +368,10 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         uid: cred.user.uid,
         email: cred.user.email,
         displayName: name || email.split("@")[0],
+        role: "user",
         createdAt: serverTimestamp(),
       });
-      if (isMasterAdminEmail(cred.user.email)) {
+      if (cred.user.emailVerified && isMasterAdminEmail(cred.user.email)) {
         setIsAdmin(true);
         const adminDocRef = doc(db, "admins", cred.user.uid);
         await setDoc(
@@ -438,17 +446,23 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     const uid = curr.uid;
 
     try {
-      const auditsSnap = await getDocs(collection(db, "users", uid, "audits"));
+      const auditsSnap = await getDocs(
+        query(collection(db, "users", uid, "audits"), where("userId", "==", uid)),
+      );
       for (const d of auditsSnap.docs) {
         await deleteDoc(doc(db, "users", uid, "audits", d.id));
       }
 
-      const noticesSnap = await getDocs(collection(db, "users", uid, "notices"));
+      const noticesSnap = await getDocs(
+        query(collection(db, "users", uid, "notices"), where("userId", "==", uid)),
+      );
       for (const d of noticesSnap.docs) {
         await deleteDoc(doc(db, "users", uid, "notices", d.id));
       }
 
-      const consentsSnap = await getDocs(collection(db, "users", uid, "consents"));
+      const consentsSnap = await getDocs(
+        query(collection(db, "users", uid, "consents"), where("uid", "==", uid)),
+      );
       for (const d of consentsSnap.docs) {
         await deleteDoc(doc(db, "users", uid, "consents", d.id));
       }
@@ -482,13 +496,19 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     };
 
     try {
-      const auditsSnap = await getDocs(collection(db, "users", uid, "audits"));
+      const auditsSnap = await getDocs(
+        query(collection(db, "users", uid, "audits"), where("userId", "==", uid)),
+      );
       userData.audits = auditsSnap.docs.map((d) => ({ id: d.id, ...d.data() }));
 
-      const noticesSnap = await getDocs(collection(db, "users", uid, "notices"));
+      const noticesSnap = await getDocs(
+        query(collection(db, "users", uid, "notices"), where("userId", "==", uid)),
+      );
       userData.notices = noticesSnap.docs.map((d) => ({ id: d.id, ...d.data() }));
 
-      const consentsSnap = await getDocs(collection(db, "users", uid, "consents"));
+      const consentsSnap = await getDocs(
+        query(collection(db, "users", uid, "consents"), where("uid", "==", uid)),
+      );
       userData.consents = consentsSnap.docs.map((d) => ({ id: d.id, ...d.data() }));
     } catch {
       // safe fallback export

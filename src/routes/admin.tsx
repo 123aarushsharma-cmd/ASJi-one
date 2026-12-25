@@ -37,7 +37,10 @@ import {
   ChevronDown,
   ChevronUp,
   Cookie,
+  Crown,
 } from "lucide-react";
+import { CoreIntegraAdminStudio } from "@/components/admin/CoreIntegraAdminStudio";
+import { safeExternalHref } from "@/lib/safe-url";
 import {
   collection,
   doc,
@@ -125,13 +128,19 @@ service cloud.firestore {
   match /databases/{database}/documents {
     function isSignedIn() { return request.auth != null; }
     function isVerifiedEmail() { return isSignedIn() && request.auth.token.email_verified == true; }
-    function isValidId(docId) { return docId is string && docId.size() >= 1 && docId.size() <= 128 && !docId.matches('.*[/\\\\].*'); }
+    function isValidId(docId) { return docId is string && docId.size() >= 1 && docId.size() <= 128 && docId.matches('^[a-zA-Z0-9_\\\\-]+$'); }
+    function isValidDomainId(docId) { return docId is string && docId.size() >= 3 && docId.size() <= 253 && docId.matches('^[a-z0-9](?:[a-z0-9\\\\-]{0,61}[a-z0-9])?(?:\\\\.[a-z0-9](?:[a-z0-9\\\\-]{0,61}[a-z0-9])?)+$'); }
     function isAdmin() {
       return (isVerifiedEmail() && request.auth.token.email.lower() in [
-        '123.aarushsharma@gmail.com', 'hello@asjione.com', 'asji.online@gmail.com'
+        '123.aarushsharma@gmail.com', 'hello@asjione.com'
       ]) || (isVerifiedEmail() && exists(/databases/$(database)/documents/admins/$(request.auth.uid)));
     }
     function is12DigitUTR(utr) { return utr is string && utr.matches('^[0-9]{12}$'); }
+
+    // 0. Global Deny-by-Default Safety Net
+    match /{document=**} {
+      allow read, write: if false;
+    }
 
     // 1. Live Telemetry Audit Scans (Public Certificate Get by ID, Admin List)
     match /audit_scans/{scanId} {
@@ -146,29 +155,37 @@ service cloud.firestore {
         && request.resource.data.compliance_score <= 100;
     }
 
-    // 2. Persistent Domain Unlocks (Zero-PII Public Verified Get, Validated Pending Create, Admin Full Control)
+    // 2. Persistent Domain Unlocks (Zero-PII Public Single-Domain Get, Admin List/Manage)
     match /payment_unlocks/{unlockId} {
-      allow get: if isAdmin() || (isValidId(unlockId) && (resource == null || (resource.data.status == 'verified' && resource.data.domain == unlockId)));
+      allow get: if isAdmin() || (isValidDomainId(unlockId) && (resource == null || (resource.data.status == 'verified' && resource.data.domain == unlockId)));
       allow list, update, delete: if isAdmin();
       allow create: if (isValidId(unlockId) && unlockId.matches('^req_[0-9]+_[a-z0-9]+$')
+        && (!('userId' in request.resource.data) || request.resource.data.userId == null || (isSignedIn() && request.resource.data.userId == request.auth.uid))
         && request.resource.data.status == 'pending'
         && is12DigitUTR(request.resource.data.referenceId)) || isAdmin();
     }
 
-    // 3. Live 15-Nation Statutory Rules (Public Read, Admin Write)
+    // 3. Active Domain Licenses (Single-Domain Get Only, Admin List/Write)
+    match /licenses/{domain} {
+      allow get: if isAdmin() || isValidDomainId(domain);
+      allow list: if isAdmin();
+      allow write: if isAdmin() && isValidDomainId(domain);
+    }
+
+    // 4. Live 15-Nation Statutory Rules (Public Read, Admin Write)
     match /statutory_rules/{ruleId} {
       allow read: if true;
       allow write: if isAdmin() && isValidId(ruleId);
     }
 
-    // 4. DPDP Grievance Tickets (Validated Open Create, Admin Read/Resolve)
+    // 5. DPDP Grievance Tickets (Validated Open Create, Admin Read/Resolve)
     match /grievance_tickets/{ticketId} {
       allow create: if isValidId(ticketId) && ticketId.matches('^ASJI-GRV-2026-[0-9]{4}$')
         && request.resource.data.status == 'OPEN';
       allow read, update, delete: if isAdmin();
     }
 
-    // 5. Consent Ledger (Validated Append-Only Create, Admin Read)
+    // 6. Consent Ledger (Validated Append-Only Create, Admin Read)
     match /consent_records/{recordId} {
       allow create: if isValidId(recordId)
         && request.resource.data.choice in ['Accepted', 'Rejected', 'Managed', 'ScanAuthorized'];
@@ -211,9 +228,9 @@ function AdminPage() {
   } = useAuth();
 
   const [isAuthenticating, setIsAuthenticating] = useState(false);
-  const [adminTab, setAdminTab] = useState<"payments" | "laws" | "grievances" | "ledger">(
-    "payments",
-  );
+  const [adminTab, setAdminTab] = useState<
+    "payments" | "laws" | "grievances" | "ledger" | "coreintegra"
+  >("payments");
 
   // Server audit function
   const runAudit = useServerFn(auditCompliance);
@@ -1293,6 +1310,19 @@ function AdminPage() {
           <Database className="w-4 h-4" />
           <span>4. Live Audit &amp; Consent Ledger ({auditScans.length})</span>
         </button>
+
+        <button
+          type="button"
+          onClick={() => setAdminTab("coreintegra")}
+          className={`px-4 py-2.5 rounded-md transition-colors flex items-center gap-2 cursor-pointer whitespace-nowrap tabular-nums ${
+            adminTab === "coreintegra"
+              ? "bg-[#C9A227] text-[#0D0E11] font-bold"
+              : "border border-[#C9A227]/45 bg-[#15171C] text-[#DFB842] hover:bg-[#C9A227]/12"
+          }`}
+        >
+          <Crown className="w-4 h-4" />
+          <span>5. CoreIntegra &amp; Sample Dossier Studio (Unlocked)</span>
+        </button>
       </div>
 
       {/* ========================================================= */}
@@ -1686,7 +1716,7 @@ function AdminPage() {
 
                   <div className="pt-2.5 border-t border-[#262932] flex items-center justify-between text-[11px]">
                     <a
-                      href={law.officialPortal}
+                      href={safeExternalHref(law.officialPortal)}
                       target="_blank"
                       rel="noopener noreferrer"
                       className="text-[#9CA3AF] hover:text-[#C9A227] flex items-center gap-1 transition-colors text-[10px]"
@@ -2299,6 +2329,20 @@ function AdminPage() {
             )}
           </div>
         </div>
+      )}
+
+      {/* ========================================================= */}
+      {/* TAB 5: COREINTEGRA & SAMPLE DOSSIER STUDIO (UNLOCKED)     */}
+      {/* ========================================================= */}
+      {adminTab === "coreintegra" && (
+        <CoreIntegraAdminStudio
+          runAudit={runAudit}
+          fbUser={fbUser}
+          adminEmail={user.email}
+          auditScans={auditScans}
+          pastBatches={pastBatches}
+          laws={laws}
+        />
       )}
 
       {/* ========================================================= */}

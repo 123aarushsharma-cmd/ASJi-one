@@ -113,7 +113,7 @@ function StatusBadge({ status }: { status: ForensicStatus }) {
   const s = styles[status];
   return (
     <span
-      className="inline-flex items-center gap-1 rounded px-1.5 py-0.5 font-mono text-[9.5px] font-bold uppercase tracking-wider whitespace-nowrap border"
+      className="inline-flex shrink-0 items-center gap-1 rounded px-1.5 py-0.5 font-mono text-[9.5px] font-bold uppercase tracking-wider whitespace-nowrap border"
       style={{ color: s.color, backgroundColor: s.bg, borderColor: s.border }}
     >
       {status === "PASS" && <CheckCircle2 className="h-2.5 w-2.5 shrink-0" />}
@@ -134,40 +134,42 @@ function OfficialSignOffBlock({
   return (
     <div className="space-y-2.5 pt-2 pdf-avoid-break" style={{ breakInside: "avoid" }}>
       {/* Safe Harbor Disclaimer & Authorization Signatory */}
-      <div className="grid grid-cols-1 md:grid-cols-3 print:grid-cols-3 gap-3 rounded-lg border border-[#262932] bg-[#15171C] p-3.5 font-mono text-[10px]">
-        <div className="md:col-span-2 print:col-span-2 space-y-1">
-          <span className="font-bold uppercase tracking-wider text-[#C9A227] block">
+      <div className="grid grid-cols-3 gap-3 rounded-lg border border-[#262932] bg-[#15171C] p-3.5 font-mono text-[10px]">
+        <div className="col-span-2 min-w-0 space-y-1">
+          <span className="font-bold uppercase tracking-wider text-[#C9A227] block [overflow-wrap:anywhere] break-words whitespace-normal">
             Safe Harbor Disclaimer &amp; Technical Observation Scope
           </span>
-          <p className="text-zinc-300 leading-snug">
+          <p className="text-zinc-300 leading-snug [overflow-wrap:anywhere] break-words whitespace-normal">
             This dossier documents passive, deterministic inspection of publicly reachable DNS, TLS,
             HTTP headers, scripts, and statutory disclosures across 15 privacy frameworks. Outputs
             support engineering and governance workflows and do not constitute formal legal counsel.
           </p>
         </div>
 
-        <div className="border-t border-[#262932] pt-2 md:border-l md:border-t-0 md:pl-3 md:pt-0 print:border-l print:border-t-0 print:pl-3 print:pt-0 flex flex-col justify-between space-y-1.5">
-          <div>
-            <span className="text-[9px] uppercase tracking-wider text-zinc-400 block">
+        <div className="border-l border-[#262932] pl-3 flex flex-col justify-between space-y-1.5 min-w-0">
+          <div className="min-w-0">
+            <span className="text-[9px] uppercase tracking-wider text-zinc-400 block [overflow-wrap:anywhere] break-words whitespace-normal">
               Authorization Signatory · {auditRefId}
             </span>
-            <span className="font-display text-sm italic font-bold text-[#FAF8F5] block">
+            <span className="font-display text-sm italic font-bold text-[#FAF8F5] block [overflow-wrap:anywhere] break-words whitespace-normal">
               ASJi Sovereign Legal Operations
             </span>
-            <span className="text-[9.5px] text-zinc-400 block">
+            <span className="text-[9.5px] text-zinc-400 block [overflow-wrap:anywhere] break-words whitespace-normal">
               Jaipur Headquarters · Compliance Directorate
             </span>
           </div>
           <div className="flex items-center gap-1.5 text-[9.5px] font-bold text-[#10B981]">
             <Lock className="h-3 w-3 shrink-0" />
-            <span>SHA-256 SEAL: {shaDigest}</span>
+            <span className="[overflow-wrap:anywhere] break-words whitespace-normal">
+              SHA-256 SEAL: {shaDigest}
+            </span>
           </div>
         </div>
       </div>
 
       {/* Gold-Stamped Official Footer */}
       <footer
-        className="overflow-hidden rounded-lg border pdf-avoid-break"
+        className="rounded-lg border pdf-avoid-break"
         style={{
           borderColor: "rgba(201, 162, 39, 0.55)",
           backgroundColor: "#15171C",
@@ -175,33 +177,39 @@ function OfficialSignOffBlock({
         }}
       >
         <div
-          className="border-b px-3 py-1.5 text-center"
+          className="rounded-t-lg border-b px-3 py-1.5 text-center"
           style={{
             backgroundColor: "#0D0E11",
             borderBottomColor: "rgba(201, 162, 39, 0.35)",
           }}
         >
-          <p className="font-mono text-[9.5px] font-bold uppercase tracking-[0.14em] text-[#C9A227]">
-            Issued by ASJi Web and Legal Solution (www.asji.online | hello@asjione.com)
+          <p className="font-mono text-[9.5px] font-bold uppercase tracking-[0.14em] text-[#C9A227] [overflow-wrap:anywhere] break-words whitespace-normal">
+            Issued by ASJi Web and Legal Solution (asjione.com | hello@asjione.com)
           </p>
         </div>
 
-        <div className="grid grid-cols-2 md:grid-cols-4 print:grid-cols-4 divide-y sm:divide-y-0 sm:divide-x divide-[#262932] text-[10px] font-mono text-[#FAF8F5]">
-          <div className="flex items-center gap-2 p-2.5">
+        <div className="grid grid-cols-4 divide-x divide-[#262932] text-[10px] font-mono text-[#FAF8F5]">
+          <div className="flex items-center gap-2 p-2.5 min-w-0">
             <Phone className="h-3.5 w-3.5 text-[#C9A227] shrink-0" />
-            <div className="tabular-nums leading-tight">
-              <a href="tel:+918290841179" className="block font-bold hover:text-[#C9A227]">
+            <div className="tabular-nums leading-tight min-w-0 flex-1">
+              <a
+                href="tel:+918290841179"
+                className="block font-bold hover:text-[#C9A227] [overflow-wrap:anywhere] break-words whitespace-normal"
+              >
                 +91 82908 41179
               </a>
-              <a href="tel:+919461584298" className="block text-zinc-400 hover:text-[#C9A227]">
+              <a
+                href="tel:+919461584298"
+                className="block text-zinc-400 hover:text-[#C9A227] [overflow-wrap:anywhere] break-words whitespace-normal"
+              >
                 +91 94615 84298
               </a>
             </div>
           </div>
 
-          <div className="flex items-center gap-2 p-2.5">
+          <div className="flex items-center gap-2 p-2.5 min-w-0">
             <MapPin className="h-3.5 w-3.5 text-[#C9A227] shrink-0" />
-            <div className="leading-tight">
+            <div className="leading-tight min-w-0 flex-1">
               <span className="font-bold block">Jaipur,</span>
               <span className="text-zinc-400">Rajasthan, India</span>
             </div>
@@ -209,24 +217,28 @@ function OfficialSignOffBlock({
 
           <div className="flex items-center gap-2 p-2.5 min-w-0">
             <Globe className="h-3.5 w-3.5 text-[#C9A227] shrink-0" />
-            <a
-              href="https://www.asji.online"
-              target="_blank"
-              rel="noopener noreferrer"
-              className="font-bold text-[#C9A227] hover:underline truncate"
-            >
-              www.asji.online
-            </a>
+            <div className="min-w-0 flex-1">
+              <a
+                href="https://asjione.com"
+                target="_blank"
+                rel="noopener noreferrer"
+                className="block font-bold text-[#C9A227] hover:underline [overflow-wrap:anywhere] break-words whitespace-normal"
+              >
+                asjione.com
+              </a>
+            </div>
           </div>
 
           <div className="flex items-center gap-2 p-2.5 min-w-0">
             <Mail className="h-3.5 w-3.5 text-[#C9A227] shrink-0" />
-            <a
-              href="mailto:hello@asjione.com"
-              className="font-bold text-[#FAF8F5] hover:text-[#C9A227] truncate"
-            >
-              hello@asjione.com
-            </a>
+            <div className="min-w-0 flex-1">
+              <a
+                href="mailto:hello@asjione.com"
+                className="block font-bold text-[#FAF8F5] hover:text-[#C9A227] [overflow-wrap:anywhere] break-words whitespace-normal"
+              >
+                hello@asjione.com
+              </a>
+            </div>
           </div>
         </div>
       </footer>
@@ -614,16 +626,16 @@ export function ASJiLetterheadReport({
   return (
     <section
       aria-label="Executive Audit Report and Certificate"
-      className={`relative w-full overflow-hidden rounded-xl border border-[#C9A227]/45 bg-[#0D0E11] text-[#F3F4F6] shadow-2xl ${className}`}
+      className={`relative w-full rounded-xl border border-[#C9A227]/45 bg-[#0D0E11] text-[#F3F4F6] shadow-2xl ${className}`}
     >
       {/* Top Action Toolbar (Hidden in Print & PDF Exports) */}
       <div
         data-export-strip="true"
-        className="flex flex-col lg:flex-row lg:items-center justify-between gap-2.5 border-b border-[#262932] bg-[#15171C] px-4 py-3 print:hidden"
+        className="flex flex-col lg:flex-row lg:items-center justify-between gap-2.5 rounded-t-xl border-b border-[#262932] bg-[#15171C] px-4 py-3 print:hidden"
       >
-        <div className="flex items-center gap-2 min-w-0">
+        <div className="flex items-center gap-2 min-w-0 flex-1">
           <Award className="h-4 w-4 text-[#C9A227] shrink-0" />
-          <span className="font-mono text-xs font-bold text-[#FAF8F5] uppercase tracking-wider truncate">
+          <span className="min-w-0 flex-1 font-mono text-xs font-bold text-[#FAF8F5] uppercase tracking-wider [overflow-wrap:anywhere] break-words whitespace-normal">
             Executive Audit Dossier ({isPaid ? "3-Page Full Pack" : "2-Page Audit Brief"})
           </span>
         </div>
@@ -668,270 +680,266 @@ export function ASJiLetterheadReport({
         </div>
       </div>
 
-      {/* Matte Onyx & Brushed Antique Gold Executive Dossier Paper */}
-      <div
-        id="asji-letterhead-report-paper"
-        ref={reportPaperRef}
-        data-pdf-paper="true"
-        className="relative p-3 sm:p-5 space-y-5"
-        style={{
-          backgroundColor: "#0D0E11",
-          color: "#F3F4F6",
-          fontFamily: "'Plus Jakarta Sans', system-ui, -apple-system, sans-serif",
-          boxSizing: "border-box",
-        }}
-      >
-        {/* =====================================================================
-            PAGE 1 — EXECUTIVE VERDICT & TECHNICAL TELEMETRY MATRIX
-           ===================================================================== */}
+      {/* Horizontal Scroll Preview Wrapper for Canonical 794px A4 Template */}
+      <div className="w-full overflow-x-auto bg-[#0D0E11] px-2 sm:px-4 py-3 rounded-b-xl print:overflow-visible print:p-0">
+        {/* Matte Onyx & Brushed Antique Gold Executive Dossier Paper (Canonical 794px A4) */}
         <div
-          data-dossier-page="1"
-          className="relative rounded-xl border p-4 space-y-3.5"
+          id="asji-letterhead-report-paper"
+          ref={reportPaperRef}
+          data-pdf-paper="true"
+          className="canonical-a4-canvas relative mx-auto p-4 space-y-5"
           style={{
+            width: "794px",
+            minWidth: "794px",
+            maxWidth: "794px",
             backgroundColor: "#0D0E11",
-            borderColor: "rgba(201, 162, 39, 0.45)",
+            color: "#F3F4F6",
+            fontFamily: "'Plus Jakarta Sans', system-ui, -apple-system, sans-serif",
+            boxSizing: "border-box",
           }}
         >
-          {/* Decorative Antique Gold Corner Rules */}
-          <div className="pointer-events-none absolute top-1.5 left-1.5 h-3 w-3 border-t-2 border-l-2 border-[#C9A227]" />
-          <div className="pointer-events-none absolute top-1.5 right-1.5 h-3 w-3 border-t-2 border-r-2 border-[#C9A227]" />
-          <div className="pointer-events-none absolute bottom-1.5 left-1.5 h-3 w-3 border-b-2 border-l-2 border-[#C9A227]" />
-          <div className="pointer-events-none absolute bottom-1.5 right-1.5 h-3 w-3 border-b-2 border-r-2 border-[#C9A227]" />
-
-          {/* 1. Compact Executive Dark & Gold Report Header */}
-          <header
-            className="flex flex-col md:flex-row print:flex-row md:items-center justify-between gap-3 border-b pb-3.5"
-            style={{ borderBottomColor: "rgba(201, 162, 39, 0.3)" }}
+          {/* =====================================================================
+              PAGE 1 — EXECUTIVE VERDICT & TECHNICAL TELEMETRY MATRIX
+             ===================================================================== */}
+          <div
+            data-dossier-page="1"
+            className="relative rounded-xl border p-4 space-y-3.5"
+            style={{
+              backgroundColor: "#0D0E11",
+              borderColor: "rgba(201, 162, 39, 0.45)",
+            }}
           >
-            <div className="flex flex-col items-start min-w-0">
-              <ASJiBrandLockup size="report" idSuffix="cert_logo" />
-              <p className="mt-1.5 font-mono text-[10.5px] text-zinc-400">
-                ASJi Web and Legal Solution · Page 01 · Executive Verdict &amp; Technical Telemetry
-                Matrix
-              </p>
-            </div>
+            {/* Decorative Antique Gold Corner Rules */}
+            <div className="pointer-events-none absolute top-1.5 left-1.5 h-3 w-3 border-t-2 border-l-2 border-[#C9A227]" />
+            <div className="pointer-events-none absolute top-1.5 right-1.5 h-3 w-3 border-t-2 border-r-2 border-[#C9A227]" />
+            <div className="pointer-events-none absolute bottom-1.5 left-1.5 h-3 w-3 border-b-2 border-l-2 border-[#C9A227]" />
+            <div className="pointer-events-none absolute bottom-1.5 right-1.5 h-3 w-3 border-b-2 border-r-2 border-[#C9A227]" />
 
-            {/* Gold-Bordered Audit Verification Seal */}
-            <div
-              className="rounded-lg border p-2.5 shrink-0 md:min-w-[270px]"
-              style={{
-                backgroundColor: "#15171C",
-                borderColor: "rgba(201, 162, 39, 0.6)",
-              }}
+            {/* 1. Compact Executive Dark & Gold Report Header */}
+            <header
+              className="flex flex-row items-center justify-between gap-3 border-b pb-3.5"
+              style={{ borderBottomColor: "rgba(201, 162, 39, 0.3)" }}
             >
-              <div className="flex items-center justify-between gap-2 border-b border-[#262932] pb-1 mb-1.5">
-                <span className="font-mono text-[9.5px] font-bold uppercase tracking-[0.15em] text-[#C9A227]">
-                  AUDIT VERIFICATION SEAL
-                </span>
-                <ShieldCheck className="h-3 w-3 text-[#C9A227] shrink-0" />
-              </div>
-
-              <dl className="space-y-0.5 font-mono text-[9.5px] tabular-nums">
-                <div className="flex items-center justify-between gap-3">
-                  <dt className="text-zinc-400">Audit ID:</dt>
-                  <dd className="font-bold text-[#FAF8F5]">{auditRefId}</dd>
-                </div>
-                <div className="flex items-center justify-between gap-3">
-                  <dt className="text-zinc-400">Target:</dt>
-                  <dd className="font-bold text-[#C9A227] break-all text-right">
-                    https://{targetDomain}
-                  </dd>
-                </div>
-                <div className="flex items-center justify-between gap-3">
-                  <dt className="text-zinc-400">UTC:</dt>
-                  <dd className="text-zinc-200 text-right">{utcTimestamp}</dd>
-                </div>
-                <div className="flex items-center justify-between gap-3">
-                  <dt className="text-zinc-400">IST:</dt>
-                  <dd className="text-zinc-200 text-right">{istTimestamp}</dd>
-                </div>
-              </dl>
-            </div>
-          </header>
-
-          {report?.isWafBlocked && (
-            <div className="rounded border border-[#F59E0B]/40 bg-[#F59E0B]/10 px-3 py-1.5 font-mono text-[10px] text-[#F59E0B]">
-              WAF / Bot Shield Detected — Displaying verified DNS, TLS, and transport-layer
-              telemetry only.
-            </div>
-          )}
-
-          {/* 2. Compact 2-Column Executive Summary Block */}
-          <div className="grid grid-cols-1 md:grid-cols-2 print:grid-cols-2 gap-3 pdf-avoid-break">
-            {/* Left Block: Score Gauge + Verdict */}
-            <div
-              className="rounded-lg border p-3.5 flex items-center gap-3.5"
-              style={{ backgroundColor: "#15171C", borderColor: "#262932" }}
-            >
-              <div className="relative h-16 w-16 shrink-0">
-                <svg viewBox="0 0 100 100" className="h-full w-full -rotate-90">
-                  <circle
-                    cx="50"
-                    cy="50"
-                    r={gaugeRadius}
-                    fill="none"
-                    stroke="#262932"
-                    strokeWidth="9"
-                  />
-                  <circle
-                    cx="50"
-                    cy="50"
-                    r={gaugeRadius}
-                    fill="none"
-                    stroke={scoreVisual.color}
-                    strokeWidth="9"
-                    strokeLinecap="round"
-                    strokeDasharray={gaugeCircumference}
-                    strokeDashoffset={gaugeDashOffset}
-                  />
-                </svg>
-                <div className="absolute inset-0 flex items-center justify-center">
-                  <span className="font-mono text-sm font-bold text-[#FAF8F5] tabular-nums">
-                    {complianceScore}%
-                  </span>
-                </div>
-              </div>
-
-              <div className="min-w-0 space-y-1">
-                <span className="font-mono text-[9.5px] font-bold uppercase tracking-wider text-zinc-400 block">
-                  Overall Compliance Posture
-                </span>
-                <div
-                  className="inline-block rounded px-2 py-0.5 font-mono text-[9.5px] font-bold uppercase tracking-wider border"
-                  style={{
-                    color: scoreVisual.color,
-                    backgroundColor: scoreVisual.badgeBg,
-                    borderColor: scoreVisual.badgeBorder,
-                  }}
-                >
-                  {scoreVisual.label}
-                </div>
-                <p className="font-mono text-[10px] text-zinc-300 tabular-nums">
-                  {passingLaws.length}/15 Laws Aligned ·{" "}
-                  <span
-                    className="font-bold"
-                    style={{ color: criticalViolationsCount > 0 ? "#EF4444" : "#10B981" }}
-                  >
-                    {criticalViolationsCount} Failed Controls
-                  </span>
+              <div className="flex flex-col items-start min-w-0 flex-1">
+                <ASJiBrandLockup size="report" idSuffix="cert_logo" />
+                <p className="mt-1.5 font-mono text-[10.5px] text-zinc-400 [overflow-wrap:anywhere] break-words whitespace-normal">
+                  ASJi Web and Legal Solution · Page 01 · Executive Verdict &amp; Technical
+                  Telemetry Matrix
                 </p>
               </div>
-            </div>
 
-            {/* Right Block: Jurisdiction + Penalty Ceiling */}
-            <div
-              className="rounded-lg border p-3.5 flex flex-col justify-between space-y-1.5"
-              style={{ backgroundColor: "#15171C", borderColor: "#262932" }}
-            >
-              <div className="flex items-start justify-between gap-2">
-                <div className="min-w-0">
-                  <span className="font-mono text-[9.5px] font-bold uppercase tracking-wider text-zinc-400 block">
-                    Governing Jurisdiction &amp; Origin
+              {/* Gold-Bordered Audit Verification Seal */}
+              <div
+                className="rounded-lg border p-2.5 shrink-0 w-[288px]"
+                style={{
+                  backgroundColor: "#15171C",
+                  borderColor: "rgba(201, 162, 39, 0.6)",
+                }}
+              >
+                <div className="flex items-center justify-between gap-2 border-b border-[#262932] pb-1 mb-1.5">
+                  <span className="font-mono text-[9.5px] font-bold uppercase tracking-[0.15em] text-[#C9A227]">
+                    AUDIT VERIFICATION SEAL
                   </span>
-                  <p className="font-display text-xs sm:text-sm font-bold text-[#FAF8F5] leading-snug mt-0.5">
-                    <span className="text-[#C9A227] font-mono mr-1">{activeFramework.flag}</span>
-                    {activeFramework.label}
-                  </p>
+                  <ShieldCheck className="h-3 w-3 text-[#C9A227] shrink-0" />
                 </div>
-                <span className="rounded border border-[#C9A227]/40 bg-[#0D0E11] px-2 py-0.5 font-mono text-[9.5px] font-bold text-[#C9A227] shrink-0">
-                  {origin.flag} {origin.countryName}
-                </span>
-              </div>
-              <div className="border-t border-[#262932] pt-1.5 flex flex-wrap items-center justify-between gap-2 font-mono text-[9.5px]">
-                <span className="text-zinc-400">
-                  Exposure:{" "}
-                  <strong className="text-[#EF4444]">{failingLaws.length} Jurisdictions</strong>
-                </span>
-                <span className="font-bold text-[#C9A227]">{statutoryCeiling}</span>
-              </div>
-            </div>
-          </div>
 
-          {/* 2B. Deterministic Rule-Based Scoring Breakdown */}
-          {Array.isArray(report?.scoreBreakdown) && report.scoreBreakdown.length > 0 && (
-            <div
-              className="rounded-lg border p-3 space-y-2 pdf-avoid-break"
-              style={{ backgroundColor: "#15171C", borderColor: "#262932" }}
-            >
-              <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#262932] pb-1.5 font-mono text-[10px]">
-                <span className="font-bold uppercase tracking-wider text-[#C9A227]">
-                  Deterministic Scoring Formula Breakdown (Base 100 · Live Final {complianceScore}
-                  /100)
-                </span>
-                <span className="text-zinc-400">
-                  {report.politechMode ? "Standard + PoliTech Mode" : "Live Signal Telemetry"}
-                </span>
+                <dl className="space-y-0.5 font-mono text-[9.5px] tabular-nums">
+                  <div className="flex items-start justify-between gap-3">
+                    <dt className="text-zinc-400 shrink-0 whitespace-nowrap">Audit ID:</dt>
+                    <dd className="font-bold text-[#FAF8F5] min-w-0 flex-1 text-right [overflow-wrap:anywhere] break-words whitespace-normal">
+                      {auditRefId}
+                    </dd>
+                  </div>
+                  <div className="flex items-start justify-between gap-3">
+                    <dt className="text-zinc-400 shrink-0 whitespace-nowrap">Target:</dt>
+                    <dd className="font-bold text-[#C9A227] min-w-0 flex-1 text-right [overflow-wrap:anywhere] break-words whitespace-normal">
+                      https://{targetDomain}
+                    </dd>
+                  </div>
+                  <div className="flex items-start justify-between gap-3">
+                    <dt className="text-zinc-400 shrink-0 whitespace-nowrap">UTC:</dt>
+                    <dd className="text-zinc-200 min-w-0 flex-1 text-right [overflow-wrap:anywhere] break-words whitespace-normal">
+                      {utcTimestamp}
+                    </dd>
+                  </div>
+                  <div className="flex items-start justify-between gap-3">
+                    <dt className="text-zinc-400 shrink-0 whitespace-nowrap">IST:</dt>
+                    <dd className="text-zinc-200 min-w-0 flex-1 text-right [overflow-wrap:anywhere] break-words whitespace-normal">
+                      {istTimestamp}
+                    </dd>
+                  </div>
+                </dl>
               </div>
-              <div className="grid grid-cols-1 md:grid-cols-2 print:grid-cols-2 gap-1.5 font-mono text-[10px]">
-                {report.scoreBreakdown.map((item, idx) => (
-                  <div
-                    key={idx}
-                    className="flex items-start justify-between gap-2 rounded border border-[#262932] bg-[#0D0E11] px-2.5 py-1.5"
-                  >
-                    <div className="min-w-0">
-                      <div className="font-bold text-[#FAF8F5] truncate">{item.rule}</div>
-                      <div className="text-[9px] text-zinc-400 leading-snug">{item.detail}</div>
-                    </div>
-                    <span
-                      className={`shrink-0 rounded px-1.5 py-0.5 text-[9.5px] font-bold tabular-nums border ${
-                        item.passed
-                          ? "border-[#10B981]/40 bg-[#10B981]/10 text-[#10B981]"
-                          : "border-[#EF4444]/40 bg-[#EF4444]/10 text-[#EF4444]"
-                      }`}
-                    >
-                      {item.delta === 0 ? "0" : item.delta}
+            </header>
+
+            {report?.isWafBlocked && (
+              <div className="rounded border border-[#F59E0B]/40 bg-[#F59E0B]/10 px-3 py-1.5 font-mono text-[10px] text-[#F59E0B]">
+                WAF / Bot Shield Detected — Displaying verified DNS, TLS, and transport-layer
+                telemetry only.
+              </div>
+            )}
+
+            {/* 2. Compact 2-Column Executive Summary Block */}
+            <div className="grid grid-cols-2 gap-3 pdf-avoid-break">
+              {/* Left Block: Score Gauge + Verdict */}
+              <div
+                className="rounded-lg border p-3.5 flex items-center gap-3.5"
+                style={{ backgroundColor: "#15171C", borderColor: "#262932" }}
+              >
+                <div className="relative h-16 w-16 shrink-0">
+                  <svg viewBox="0 0 100 100" className="h-full w-full -rotate-90">
+                    <circle
+                      cx="50"
+                      cy="50"
+                      r={gaugeRadius}
+                      fill="none"
+                      stroke="#262932"
+                      strokeWidth="9"
+                    />
+                    <circle
+                      cx="50"
+                      cy="50"
+                      r={gaugeRadius}
+                      fill="none"
+                      stroke={scoreVisual.color}
+                      strokeWidth="9"
+                      strokeLinecap="round"
+                      strokeDasharray={gaugeCircumference}
+                      strokeDashoffset={gaugeDashOffset}
+                    />
+                  </svg>
+                  <div className="absolute inset-0 flex items-center justify-center">
+                    <span className="font-mono text-sm font-bold text-[#FAF8F5] tabular-nums">
+                      {complianceScore}%
                     </span>
                   </div>
-                ))}
+                </div>
+
+                <div className="min-w-0 flex-1 space-y-1">
+                  <span className="font-mono text-[9.5px] font-bold uppercase tracking-wider text-zinc-400 block">
+                    Overall Compliance Posture
+                  </span>
+                  <div
+                    className="inline-block rounded px-2 py-0.5 font-mono text-[9.5px] font-bold uppercase tracking-wider border whitespace-nowrap"
+                    style={{
+                      color: scoreVisual.color,
+                      backgroundColor: scoreVisual.badgeBg,
+                      borderColor: scoreVisual.badgeBorder,
+                    }}
+                  >
+                    {scoreVisual.label}
+                  </div>
+                  <p className="font-mono text-[10px] text-zinc-300 tabular-nums [overflow-wrap:anywhere] break-words whitespace-normal">
+                    {passingLaws.length}/15 Laws Aligned ·{" "}
+                    <span
+                      className="font-bold"
+                      style={{ color: criticalViolationsCount > 0 ? "#EF4444" : "#10B981" }}
+                    >
+                      {criticalViolationsCount} Failed Controls
+                    </span>
+                  </p>
+                </div>
+              </div>
+
+              {/* Right Block: Jurisdiction + Penalty Ceiling */}
+              <div
+                className="rounded-lg border p-3.5 flex flex-col justify-between space-y-1.5"
+                style={{ backgroundColor: "#15171C", borderColor: "#262932" }}
+              >
+                <div className="flex items-start justify-between gap-2">
+                  <div className="min-w-0 flex-1">
+                    <span className="font-mono text-[9.5px] font-bold uppercase tracking-wider text-zinc-400 block">
+                      Governing Jurisdiction &amp; Origin
+                    </span>
+                    <p className="font-display text-sm font-bold text-[#FAF8F5] leading-snug mt-0.5 [overflow-wrap:anywhere] break-words whitespace-normal">
+                      <span className="text-[#C9A227] font-mono mr-1">{activeFramework.flag}</span>
+                      {activeFramework.label}
+                    </p>
+                  </div>
+                  <span className="rounded border border-[#C9A227]/40 bg-[#0D0E11] px-2 py-0.5 font-mono text-[9.5px] font-bold text-[#C9A227] shrink-0 whitespace-nowrap">
+                    {origin.flag} {origin.countryName}
+                  </span>
+                </div>
+                <div className="border-t border-[#262932] pt-1.5 flex items-center justify-between gap-2 font-mono text-[9.5px]">
+                  <span className="text-zinc-400 shrink-0 whitespace-nowrap">
+                    Exposure:{" "}
+                    <strong className="text-[#EF4444]">{failingLaws.length} Jurisdictions</strong>
+                  </span>
+                  <span className="font-bold text-[#C9A227] min-w-0 flex-1 text-right [overflow-wrap:anywhere] break-words whitespace-normal">
+                    {statutoryCeiling}
+                  </span>
+                </div>
               </div>
             </div>
-          )}
 
-          {/* 3. Compact Full-Width Technical Forensics Matrix */}
-          <div className="space-y-2">
-            <div className="flex items-center justify-between gap-2 border-b border-[#262932] pb-1.5">
-              <h2 className="font-display text-sm font-bold text-[#FAF8F5] flex items-center gap-1.5">
-                <ShieldCheck className="h-3.5 w-3.5 text-[#C9A227] shrink-0" />
-                <span>Technical Forensics &amp; HTTP Telemetry Matrix</span>
-              </h2>
-              <span className="font-mono text-[9.5px] text-zinc-400 tabular-nums">
-                {forensicRows.length} Signals · {report?.scanMethodWorked || "Live HTTP Inspection"}
-              </span>
-            </div>
-
-            {forensicRows.length > 0 ? (
-              <>
-                {/* Mobile Stacked Cards */}
-                <div className="space-y-2 md:hidden print:hidden">
-                  {forensicRows.map((row) => (
+            {/* 2B. Deterministic Rule-Based Scoring Breakdown */}
+            {Array.isArray(report?.scoreBreakdown) && report.scoreBreakdown.length > 0 && (
+              <div
+                className="rounded-lg border p-3 space-y-2 pdf-avoid-break"
+                style={{ backgroundColor: "#15171C", borderColor: "#262932" }}
+              >
+                <div className="flex items-center justify-between gap-2 border-b border-[#262932] pb-1.5 font-mono text-[10px]">
+                  <span className="min-w-0 flex-1 font-bold uppercase tracking-wider text-[#C9A227] [overflow-wrap:anywhere] break-words whitespace-normal">
+                    Deterministic Scoring Formula Breakdown (Base 100 · Live Final {complianceScore}
+                    /100)
+                  </span>
+                  <span className="shrink-0 whitespace-nowrap text-zinc-400">
+                    {report.politechMode ? "Standard + PoliTech Mode" : "Live Signal Telemetry"}
+                  </span>
+                </div>
+                <div className="grid grid-cols-2 gap-1.5 font-mono text-[10px]">
+                  {report.scoreBreakdown.map((item, idx) => (
                     <div
-                      key={row.id}
-                      className="dossier-card rounded border border-[#262932] bg-[#15171C] p-2.5 space-y-1"
+                      key={idx}
+                      className="flex items-start justify-between gap-2 rounded border border-[#262932] bg-[#0D0E11] px-2.5 py-1.5"
                     >
-                      <div className="flex items-center justify-between gap-2">
-                        <span className="font-mono text-[9.5px] font-bold uppercase text-[#C9A227]">
-                          {row.category} · {row.control}
-                        </span>
-                        <StatusBadge status={row.status} />
+                      <div className="min-w-0 flex-1">
+                        <div className="font-bold text-[#FAF8F5] [overflow-wrap:anywhere] break-words whitespace-normal leading-snug">
+                          {item.rule}
+                        </div>
+                        <div className="text-[9px] text-zinc-400 [overflow-wrap:anywhere] break-words whitespace-normal leading-snug">
+                          {item.detail}
+                        </div>
                       </div>
-                      <p className="font-mono text-[10px] text-zinc-300 break-words leading-snug">
-                        {row.proof}
-                      </p>
+                      <span
+                        className={`shrink-0 whitespace-nowrap rounded px-1.5 py-0.5 text-[9.5px] font-bold tabular-nums border ${
+                          item.passed
+                            ? "border-[#10B981]/40 bg-[#10B981]/10 text-[#10B981]"
+                            : "border-[#EF4444]/40 bg-[#EF4444]/10 text-[#EF4444]"
+                        }`}
+                      >
+                        {item.delta === 0 ? "0" : item.delta}
+                      </span>
                     </div>
                   ))}
                 </div>
+              </div>
+            )}
 
-                {/* Desktop & Print Institutional Compact Table */}
-                <div className="hidden md:block print:block overflow-x-auto rounded-lg border border-[#262932]">
-                  <table className="w-full min-w-[640px] print:min-w-0 text-left font-mono text-[10px] border-collapse">
+            {/* 3. Compact Full-Width Technical Forensics Matrix */}
+            <div className="space-y-2">
+              <div className="flex items-center justify-between gap-2 border-b border-[#262932] pb-1.5">
+                <h2 className="min-w-0 flex-1 font-display text-sm font-bold text-[#FAF8F5] flex items-center gap-1.5 [overflow-wrap:anywhere] break-words whitespace-normal">
+                  <ShieldCheck className="h-3.5 w-3.5 text-[#C9A227] shrink-0" />
+                  <span>Technical Forensics &amp; HTTP Telemetry Matrix</span>
+                </h2>
+                <span className="shrink-0 whitespace-nowrap font-mono text-[9.5px] text-zinc-400 tabular-nums">
+                  {forensicRows.length} Signals ·{" "}
+                  {report?.scanMethodWorked || "Live HTTP Inspection"}
+                </span>
+              </div>
+
+              {forensicRows.length > 0 ? (
+                <div className="rounded-lg border border-[#262932]">
+                  <table className="w-full table-fixed text-left font-mono text-[10px] border-collapse">
                     <thead>
                       <tr className="border-b border-[#262932] bg-[#15171C] text-[9px] uppercase tracking-wider text-[#C9A227]">
-                        <th className="px-2.5 py-1.5 font-bold w-[16%]">Layer</th>
-                        <th className="px-2.5 py-1.5 font-bold w-[26%]">Control</th>
-                        <th className="px-2.5 py-1.5 font-bold w-[46%]">
+                        <th className="px-2.5 py-1.5 font-bold w-[15%]">Layer</th>
+                        <th className="px-2.5 py-1.5 font-bold w-[25%]">Control</th>
+                        <th className="px-2.5 py-1.5 font-bold w-[47%]">
                           Verified Technical Proof
                         </th>
-                        <th className="px-2.5 py-1.5 font-bold text-right w-[12%]">Status</th>
+                        <th className="px-2.5 py-1.5 font-bold text-right w-[13%]">Status</th>
                       </tr>
                     </thead>
                     <tbody>
@@ -944,16 +952,16 @@ export function ASJiLetterheadReport({
                               idx < forensicRows.length - 1 ? "1px solid #262932" : "none",
                           }}
                         >
-                          <td className="px-2.5 py-1.5 text-[9.5px] font-bold uppercase text-[#C9A227] align-top">
+                          <td className="px-2.5 py-1.5 text-[9.5px] font-bold uppercase text-[#C9A227] align-top [overflow-wrap:anywhere] break-words whitespace-normal leading-snug">
                             {row.category}
                           </td>
-                          <td className="px-2.5 py-1.5 font-sans text-[10.5px] font-semibold text-[#FAF8F5] align-top">
+                          <td className="px-2.5 py-1.5 font-sans text-[10.5px] font-semibold text-[#FAF8F5] align-top [overflow-wrap:anywhere] break-words whitespace-normal leading-snug">
                             {row.control}
                           </td>
-                          <td className="px-2.5 py-1.5 text-[10px] text-zinc-300 break-words align-top leading-snug">
+                          <td className="px-2.5 py-1.5 text-[10px] text-zinc-300 align-top [overflow-wrap:anywhere] break-words whitespace-normal leading-snug">
                             {row.proof}
                           </td>
-                          <td className="px-2.5 py-1.5 text-right align-top">
+                          <td className="px-2.5 py-1.5 text-right align-top whitespace-nowrap">
                             <StatusBadge status={row.status} />
                           </td>
                         </tr>
@@ -961,308 +969,318 @@ export function ASJiLetterheadReport({
                     </tbody>
                   </table>
                 </div>
-              </>
-            ) : (
-              <div className="rounded border border-[#262932] bg-[#15171C] p-3 font-mono text-[10px] text-zinc-400">
-                No technical anomalies captured in this inspection record.
-              </div>
-            )}
-          </div>
-
-          {/* 4. Compact 15-Jurisdiction Sovereign Evaluation Grid (5 tight rows x 3 cols) */}
-          <div className="space-y-2 pdf-avoid-break">
-            <div className="flex items-center justify-between gap-2 border-b border-[#262932] pb-1.5">
-              <h2 className="font-display text-sm font-bold text-[#FAF8F5] flex items-center gap-1.5">
-                <Globe className="h-3.5 w-3.5 text-[#C9A227] shrink-0" />
-                <span>15-Jurisdiction Sovereign Verdict Grid</span>
-              </h2>
-              <span className="font-mono text-[9.5px] text-zinc-400 tabular-nums">
-                {passingLaws.length} Pass · {failingLaws.length} Fail
-              </span>
-            </div>
-
-            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 print:grid-cols-3 gap-2">
-              {lawsVerdictList.map((item) => (
-                <div
-                  key={item.id}
-                  className="dossier-card rounded border px-2.5 py-2 flex items-center justify-between gap-2"
-                  style={{
-                    backgroundColor: item.isOriginCountry ? "rgba(201, 162, 39, 0.08)" : "#15171C",
-                    borderColor: item.isOriginCountry ? "rgba(201, 162, 39, 0.55)" : "#262932",
-                  }}
-                >
-                  <div className="min-w-0">
-                    <div className="flex items-center gap-1 font-mono text-[10px] font-bold text-[#FAF8F5] truncate">
-                      <span className="text-[#C9A227] shrink-0">{item.flag}</span>
-                      <span className="truncate">{item.country}</span>
-                      {item.isOriginCountry && (
-                        <span className="rounded bg-[#C9A227] px-1 text-[8px] font-bold uppercase text-[#0D0E11] shrink-0">
-                          Origin
-                        </span>
-                      )}
-                    </div>
-                    <div className="font-mono text-[9px] text-zinc-400 truncate">
-                      {item.statuteRef}
-                    </div>
-                  </div>
-                  <StatusBadge status={item.pass ? "PASS" : "FAIL"} />
+              ) : (
+                <div className="rounded border border-[#262932] bg-[#15171C] p-3 font-mono text-[10px] text-zinc-400">
+                  No technical anomalies captured in this inspection record.
                 </div>
-              ))}
-            </div>
-          </div>
-        </div>
-
-        {/* =====================================================================
-            PAGE 2 — STATUTORY GAP MAPPING & REMEDIATION CODE PATCHES
-           ===================================================================== */}
-        <div
-          data-dossier-page="2"
-          className="dossier-page-break relative rounded-xl border p-4 space-y-3.5"
-          style={{
-            backgroundColor: "#0D0E11",
-            borderColor: "rgba(201, 162, 39, 0.45)",
-          }}
-        >
-          {/* Page 2 Running Header */}
-          <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#C9A227]/30 pb-2 font-mono text-[10px]">
-            <span className="font-bold text-[#C9A227] uppercase tracking-wider">
-              ASJi WEB AND LEGAL SOLUTION · PAGE 02 · STATUTORY GAPS &amp; REMEDIATION
-            </span>
-            <span className="text-zinc-400 tabular-nums">
-              {auditRefId} · {targetDomain}
-            </span>
-          </div>
-
-          {/* 2A. Section-by-Section Statutory Gap Mapping */}
-          <div className="space-y-2">
-            <div className="flex items-center justify-between gap-2">
-              <h2 className="font-display text-sm font-bold text-[#FAF8F5] flex items-center gap-1.5">
-                <Scale className="h-3.5 w-3.5 text-[#C9A227] shrink-0" />
-                <span>Statutory Gap Mapping ({legalSolutionSuite.lawName})</span>
-              </h2>
-              <span className="font-mono text-[9.5px] text-zinc-400 tabular-nums">
-                {legalSolutionSuite.nonComplianceGaps.length} Mapped Observations
-              </span>
+              )}
             </div>
 
-            <div className="grid grid-cols-1 md:grid-cols-2 print:grid-cols-2 gap-2.5">
-              {legalSolutionSuite.nonComplianceGaps.map((gap) => (
-                <div
-                  key={gap.id}
-                  className="dossier-card pdf-avoid-break rounded-lg border border-[#262932] bg-[#15171C] p-3 space-y-1.5"
-                >
-                  <div className="flex items-start justify-between gap-2">
-                    <span className="font-mono text-[10px] font-bold text-[#C9A227]">
-                      {gap.lawArticle}
-                    </span>
-                    <StatusBadge status={gap.severity === "critical" ? "FAIL" : "WARN"} />
-                  </div>
-                  <div className="font-sans text-xs font-bold text-[#FAF8F5]">{gap.issue}</div>
-                  <p className="text-[10.5px] text-zinc-300 leading-snug">
-                    {gap.whatYouDoNotFollow}
-                  </p>
-                  <div className="border-t border-[#262932] pt-1 font-mono text-[9.5px] text-zinc-400">
-                    <strong className="text-[#10B981]">Remedy: </strong>
-                    {gap.statutoryRemedy}
-                  </div>
-                </div>
-              ))}
-            </div>
-          </div>
-
-          {/* 2B. Compact Statutory Exceptions & Safe Harbor Register */}
-          <div className="rounded-lg border border-[#262932] bg-[#15171C] p-3 space-y-2 pdf-avoid-break">
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <span className="font-mono text-[10px] font-bold uppercase tracking-wider text-[#FAF8F5]">
-                Statutory Exceptions &amp; Safe Harbor Qualification
-              </span>
-              <span
-                className={`rounded px-2 py-0.5 font-mono text-[9px] font-bold uppercase border ${
-                  statutoryExceptions.hasAnyQualifiedException
-                    ? "bg-[#10B981]/10 text-[#10B981] border-[#10B981]/40"
-                    : "bg-[#EF4444]/10 text-[#EF4444] border-[#EF4444]/40"
-                }`}
-              >
-                {statutoryExceptions.hasAnyQualifiedException
-                  ? `${statutoryExceptions.qualifiedCount}/${statutoryExceptions.totalEvaluated} Qualified`
-                  : "Full Scope Applicable (No Exemptions)"}
-              </span>
-            </div>
-
-            <div className="grid grid-cols-1 md:grid-cols-2 print:grid-cols-2 gap-2">
-              {statutoryExceptions.exceptionsList.map((exc) => {
-                const isQualified =
-                  exc.qualificationStatus === "QUALIFIED_EXEMPTION" ||
-                  exc.qualificationStatus === "CONDITIONAL_SAFE_HARBOR";
-                return (
-                  <div
-                    key={exc.id}
-                    className="rounded border p-2.5 flex items-start justify-between gap-2 bg-[#0D0E11]"
-                    style={{
-                      borderColor: isQualified ? "rgba(16, 185, 129, 0.35)" : "#262932",
-                    }}
-                  >
-                    <div className="min-w-0">
-                      <div className="font-mono text-[10px] font-bold text-[#FAF8F5] truncate">
-                        <span className="text-[#C9A227] mr-1">{exc.flag}</span>
-                        {exc.exceptionTitle}
-                      </div>
-                      <div className="font-mono text-[9px] text-[#C9A227] truncate">
-                        {exc.sectionOrArticle}
-                      </div>
-                      <p className="text-[9.5px] text-zinc-400 leading-snug mt-0.5">
-                        {exc.impactOnVerdict}
-                      </p>
-                    </div>
-                    <span
-                      className={`rounded px-1.5 py-0.5 font-mono text-[8.5px] font-bold uppercase shrink-0 border ${
-                        exc.qualificationStatus === "QUALIFIED_EXEMPTION"
-                          ? "bg-[#10B981]/10 text-[#10B981] border-[#10B981]/40"
-                          : exc.qualificationStatus === "CONDITIONAL_SAFE_HARBOR"
-                            ? "bg-[#F59E0B]/10 text-[#F59E0B] border-[#F59E0B]/40"
-                            : "bg-[#15171C] text-zinc-400 border-[#262932]"
-                      }`}
-                    >
-                      {exc.qualificationStatus === "QUALIFIED_EXEMPTION"
-                        ? "EXEMPT"
-                        : exc.qualificationStatus === "CONDITIONAL_SAFE_HARBOR"
-                          ? "CONDITIONAL"
-                          : "NOT EXEMPT"}
-                    </span>
-                  </div>
-                );
-              })}
-            </div>
-          </div>
-
-          {/* 2C. Remediation Code Patches (Unlocked when isPaid) OR Sealed Notice + Sign-Off */}
-          {isPaid ? (
-            <div className="space-y-2.5">
-              <div className="flex items-center justify-between gap-2">
-                <h2 className="font-display text-sm font-bold text-[#FAF8F5] flex items-center gap-1.5">
-                  <FileCode2 className="h-3.5 w-3.5 text-[#C9A227] shrink-0" />
-                  <span>Production Server &amp; Consent Blocker Remediation Patches</span>
+            {/* 4. Compact 15-Jurisdiction Sovereign Evaluation Grid (5 tight rows x 3 cols) */}
+            <div className="space-y-2 pdf-avoid-break">
+              <div className="flex items-center justify-between gap-2 border-b border-[#262932] pb-1.5">
+                <h2 className="min-w-0 flex-1 font-display text-sm font-bold text-[#FAF8F5] flex items-center gap-1.5 [overflow-wrap:anywhere] break-words whitespace-normal">
+                  <Globe className="h-3.5 w-3.5 text-[#C9A227] shrink-0" />
+                  <span>15-Jurisdiction Sovereign Verdict Grid</span>
                 </h2>
-                <span className="font-mono text-[9.5px] font-bold uppercase text-[#10B981]">
-                  Verified Paid License
+                <span className="shrink-0 whitespace-nowrap font-mono text-[9.5px] text-zinc-400 tabular-nums">
+                  {passingLaws.length} Pass · {failingLaws.length} Fail
                 </span>
               </div>
 
-              <div className="grid grid-cols-1 md:grid-cols-2 print:grid-cols-2 gap-2.5">
-                {automatedPatches.map((patch) => (
+              <div className="grid grid-cols-3 gap-2">
+                {lawsVerdictList.map((item) => (
                   <div
-                    key={patch.id}
-                    className="dossier-card pdf-avoid-break rounded-lg border border-[#C9A227]/35 bg-[#15171C] overflow-hidden"
+                    key={item.id}
+                    className="dossier-card rounded border px-2.5 py-2 flex items-start justify-between gap-2"
+                    style={{
+                      backgroundColor: item.isOriginCountry
+                        ? "rgba(201, 162, 39, 0.08)"
+                        : "#15171C",
+                      borderColor: item.isOriginCountry ? "rgba(201, 162, 39, 0.55)" : "#262932",
+                    }}
                   >
-                    <div className="flex items-center justify-between gap-2 border-b border-[#262932] bg-[#0D0E11] px-2.5 py-1.5 font-mono text-[9.5px]">
-                      <span className="font-bold text-[#FAF8F5] truncate">{patch.title}</span>
-                      <span className="text-[#C9A227] shrink-0">{patch.filename}</span>
+                    <div className="min-w-0 flex-1">
+                      <div className="flex flex-wrap items-center gap-1 font-mono text-[10px] font-bold text-[#FAF8F5] leading-snug">
+                        <span className="text-[#C9A227] shrink-0">{item.flag}</span>
+                        <span className="[overflow-wrap:anywhere] break-words whitespace-normal">
+                          {item.country}
+                        </span>
+                        {item.isOriginCountry && (
+                          <span className="rounded bg-[#C9A227] px-1 text-[8px] font-bold uppercase text-[#0D0E11] shrink-0 whitespace-nowrap">
+                            Origin
+                          </span>
+                        )}
+                      </div>
+                      <div className="font-mono text-[9px] text-zinc-400 [overflow-wrap:anywhere] break-words whitespace-normal leading-snug mt-0.5">
+                        {item.statuteRef}
+                      </div>
                     </div>
-                    <pre className="p-2.5 font-mono text-[8.5px] leading-[1.35] text-[#FAF8F5] whitespace-pre-wrap break-words bg-[#0D0E11]/85">
-                      {patch.code.trim()}
-                    </pre>
+                    <StatusBadge status={item.pass ? "PASS" : "FAIL"} />
                   </div>
                 ))}
               </div>
             </div>
-          ) : (
-            <>
-              <div className="rounded-lg border border-[#C9A227]/40 bg-[#15171C] p-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-3 pdf-avoid-break">
-                <div className="flex items-start gap-2.5">
-                  <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded border border-[#C9A227]/40 bg-[#0D0E11] text-[#C9A227]">
-                    <Lock className="h-4 w-4" />
-                  </div>
-                  <div>
-                    <div className="font-mono text-[11px] font-bold uppercase tracking-wider text-[#FAF8F5]">
-                      Remediation Code Patches &amp; Tailored Legal Notices Locked
-                    </div>
-                    <p className="text-[11px] text-zinc-400 mt-0.5 leading-snug">
-                      Complete the Remediation Workbench unlock to append ready-to-deploy NGINX,
-                      Cloudflare, Express, and Consent Blocker patches plus Page 3 tailored
-                      statutory disclosures to this dossier.
-                    </p>
-                  </div>
-                </div>
-                {onOpenUnlockModal && (
-                  <button
-                    type="button"
-                    data-export-strip="true"
-                    onClick={onOpenUnlockModal}
-                    className="btn-gold rounded-lg px-3.5 py-2 text-xs font-mono font-bold uppercase tracking-wider whitespace-nowrap shrink-0 cursor-pointer print:hidden"
-                  >
-                    Unlock Full Pack
-                  </button>
-                )}
-              </div>
+          </div>
 
-              {/* For free 2-page dossier, official sign-off concludes cleanly on Page 2 */}
-              <OfficialSignOffBlock auditRefId={auditRefId} shaDigest={shaDigest} />
-            </>
-          )}
-        </div>
-
-        {/* =====================================================================
-            PAGE 3 (ONLY WHEN PAID) — TAILORED STATUTORY NOTICE & OFFICIAL SIGN-OFF
+          {/* =====================================================================
+            PAGE 2 — STATUTORY GAP MAPPING & REMEDIATION CODE PATCHES
            ===================================================================== */}
-        {isPaid && (
           <div
-            data-dossier-page="3"
+            data-dossier-page="2"
             className="dossier-page-break relative rounded-xl border p-4 space-y-3.5"
             style={{
               backgroundColor: "#0D0E11",
               borderColor: "rgba(201, 162, 39, 0.45)",
             }}
           >
-            {/* Page 3 Running Header */}
-            <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#C9A227]/30 pb-2 font-mono text-[10px]">
-              <span className="font-bold text-[#C9A227] uppercase tracking-wider">
-                ASJi WEB AND LEGAL SOLUTION · PAGE 03 · TAILORED STATUTORY NOTICE &amp; SIGN-OFF
+            {/* Page 2 Running Header */}
+            <div className="flex items-center justify-between gap-2 border-b border-[#C9A227]/30 pb-2 font-mono text-[10px]">
+              <span className="min-w-0 flex-1 font-bold text-[#C9A227] uppercase tracking-wider [overflow-wrap:anywhere] break-words whitespace-normal">
+                ASJi WEB AND LEGAL SOLUTION · PAGE 02 · STATUTORY GAPS &amp; REMEDIATION
               </span>
-              <span className="text-zinc-400 tabular-nums">
+              <span className="shrink-0 text-right text-zinc-400 tabular-nums [overflow-wrap:anywhere] break-words whitespace-normal">
                 {auditRefId} · {targetDomain}
               </span>
             </div>
 
-            {/* Ready-to-Deploy Tailored Statutory Privacy Policy */}
-            <div className="rounded-lg border border-[#C9A227]/40 bg-[#15171C] p-3.5 space-y-2 pdf-avoid-break">
-              <div className="flex items-center justify-between gap-2 border-b border-[#262932] pb-1.5">
-                <span className="font-mono text-[10.5px] font-bold uppercase tracking-wider text-[#C9A227]">
-                  Ready-to-Deploy Tailored Privacy Notice ({legalSolutionSuite.lawName})
-                </span>
-                <span className="font-mono text-[9.5px] text-zinc-400">
-                  Authority: {legalSolutionSuite.authority}
+            {/* 2A. Section-by-Section Statutory Gap Mapping */}
+            <div className="space-y-2">
+              <div className="flex items-center justify-between gap-2">
+                <h2 className="min-w-0 flex-1 font-display text-sm font-bold text-[#FAF8F5] flex items-center gap-1.5 [overflow-wrap:anywhere] break-words whitespace-normal">
+                  <Scale className="h-3.5 w-3.5 text-[#C9A227] shrink-0" />
+                  <span>Statutory Gap Mapping ({legalSolutionSuite.lawName})</span>
+                </h2>
+                <span className="shrink-0 whitespace-nowrap font-mono text-[9.5px] text-zinc-400 tabular-nums">
+                  {legalSolutionSuite.nonComplianceGaps.length} Mapped Observations
                 </span>
               </div>
-              <pre className="font-mono text-[10px] leading-[1.45] text-[#FAF8F5] whitespace-pre-wrap break-words bg-[#0D0E11] p-3 rounded border border-[#262932]">
-                {legalSolutionSuite.samplePrivacyPolicy}
-              </pre>
+
+              <div className="grid grid-cols-2 gap-2.5">
+                {legalSolutionSuite.nonComplianceGaps.map((gap) => (
+                  <div
+                    key={gap.id}
+                    className="dossier-card pdf-avoid-break rounded-lg border border-[#262932] bg-[#15171C] p-3 space-y-1.5"
+                  >
+                    <div className="flex items-start justify-between gap-2">
+                      <span className="min-w-0 flex-1 font-mono text-[10px] font-bold text-[#C9A227] [overflow-wrap:anywhere] break-words whitespace-normal leading-snug">
+                        {gap.lawArticle}
+                      </span>
+                      <StatusBadge status={gap.severity === "critical" ? "FAIL" : "WARN"} />
+                    </div>
+                    <div className="font-sans text-xs font-bold text-[#FAF8F5] [overflow-wrap:anywhere] break-words whitespace-normal leading-snug">
+                      {gap.issue}
+                    </div>
+                    <p className="text-[10.5px] text-zinc-300 leading-snug [overflow-wrap:anywhere] break-words whitespace-normal">
+                      {gap.whatYouDoNotFollow}
+                    </p>
+                    <div className="border-t border-[#262932] pt-1 font-mono text-[9.5px] text-zinc-400 [overflow-wrap:anywhere] break-words whitespace-normal leading-snug">
+                      <strong className="text-[#10B981]">Remedy: </strong>
+                      {gap.statutoryRemedy}
+                    </div>
+                  </div>
+                ))}
+              </div>
             </div>
 
-            {/* Consent Gate & Grievance Charters (2-Column Compact Grid) */}
-            <div className="grid grid-cols-1 md:grid-cols-2 print:grid-cols-2 gap-3">
-              <div className="dossier-card pdf-avoid-break rounded-lg border border-[#262932] bg-[#15171C] p-3 space-y-1.5">
-                <div className="font-mono text-[10px] font-bold uppercase tracking-wider text-[#C9A227]">
-                  Zero-Leak Consent Gate Charter
-                </div>
-                <pre className="font-mono text-[9.5px] leading-[1.4] text-zinc-200 whitespace-pre-wrap break-words bg-[#0D0E11] p-2.5 rounded border border-[#262932]">
-                  {legalSolutionSuite.sampleConsentGateCharter}
-                </pre>
+            {/* 2B. Compact Statutory Exceptions & Safe Harbor Register */}
+            <div className="rounded-lg border border-[#262932] bg-[#15171C] p-3 space-y-2 pdf-avoid-break">
+              <div className="flex items-center justify-between gap-2">
+                <span className="min-w-0 flex-1 font-mono text-[10px] font-bold uppercase tracking-wider text-[#FAF8F5] [overflow-wrap:anywhere] break-words whitespace-normal">
+                  Statutory Exceptions &amp; Safe Harbor Qualification
+                </span>
+                <span
+                  className={`shrink-0 whitespace-nowrap rounded px-2 py-0.5 font-mono text-[9px] font-bold uppercase border ${
+                    statutoryExceptions.hasAnyQualifiedException
+                      ? "bg-[#10B981]/10 text-[#10B981] border-[#10B981]/40"
+                      : "bg-[#EF4444]/10 text-[#EF4444] border-[#EF4444]/40"
+                  }`}
+                >
+                  {statutoryExceptions.hasAnyQualifiedException
+                    ? `${statutoryExceptions.qualifiedCount}/${statutoryExceptions.totalEvaluated} Qualified`
+                    : "Full Scope Applicable (No Exemptions)"}
+                </span>
               </div>
 
-              <div className="dossier-card pdf-avoid-break rounded-lg border border-[#262932] bg-[#15171C] p-3 space-y-1.5">
-                <div className="font-mono text-[10px] font-bold uppercase tracking-wider text-[#C9A227]">
-                  Grievance Officer &amp; Rectification Roadmap
-                </div>
-                <pre className="font-mono text-[9.5px] leading-[1.4] text-zinc-200 whitespace-pre-wrap break-words bg-[#0D0E11] p-2.5 rounded border border-[#262932]">
-                  {`${legalSolutionSuite.sampleGrievanceCharter}\n\n${legalSolutionSuite.sampleRectificationRoadmap}`}
-                </pre>
+              <div className="grid grid-cols-2 gap-2">
+                {statutoryExceptions.exceptionsList.map((exc) => {
+                  const isQualified =
+                    exc.qualificationStatus === "QUALIFIED_EXEMPTION" ||
+                    exc.qualificationStatus === "CONDITIONAL_SAFE_HARBOR";
+                  return (
+                    <div
+                      key={exc.id}
+                      className="rounded border p-2.5 flex items-start justify-between gap-2 bg-[#0D0E11]"
+                      style={{
+                        borderColor: isQualified ? "rgba(16, 185, 129, 0.35)" : "#262932",
+                      }}
+                    >
+                      <div className="min-w-0 flex-1">
+                        <div className="font-mono text-[10px] font-bold text-[#FAF8F5] [overflow-wrap:anywhere] break-words whitespace-normal leading-snug">
+                          <span className="text-[#C9A227] mr-1">{exc.flag}</span>
+                          {exc.exceptionTitle}
+                        </div>
+                        <div className="font-mono text-[9px] text-[#C9A227] [overflow-wrap:anywhere] break-words whitespace-normal leading-snug mt-0.5">
+                          {exc.sectionOrArticle}
+                        </div>
+                        <p className="text-[9.5px] text-zinc-400 leading-snug mt-0.5 [overflow-wrap:anywhere] break-words whitespace-normal">
+                          {exc.impactOnVerdict}
+                        </p>
+                      </div>
+                      <span
+                        className={`rounded px-1.5 py-0.5 font-mono text-[8.5px] font-bold uppercase shrink-0 whitespace-nowrap border ${
+                          exc.qualificationStatus === "QUALIFIED_EXEMPTION"
+                            ? "bg-[#10B981]/10 text-[#10B981] border-[#10B981]/40"
+                            : exc.qualificationStatus === "CONDITIONAL_SAFE_HARBOR"
+                              ? "bg-[#F59E0B]/10 text-[#F59E0B] border-[#F59E0B]/40"
+                              : "bg-[#15171C] text-zinc-400 border-[#262932]"
+                        }`}
+                      >
+                        {exc.qualificationStatus === "QUALIFIED_EXEMPTION"
+                          ? "EXEMPT"
+                          : exc.qualificationStatus === "CONDITIONAL_SAFE_HARBOR"
+                            ? "CONDITIONAL"
+                            : "NOT EXEMPT"}
+                      </span>
+                    </div>
+                  );
+                })}
               </div>
             </div>
 
-            {/* Official Gold-Stamped Sign-Off */}
-            <OfficialSignOffBlock auditRefId={auditRefId} shaDigest={shaDigest} />
+            {/* 2C. Remediation Code Patches (Unlocked when isPaid) OR Sealed Notice + Sign-Off */}
+            {isPaid ? (
+              <div className="space-y-2.5">
+                <div className="flex items-center justify-between gap-2">
+                  <h2 className="min-w-0 flex-1 font-display text-sm font-bold text-[#FAF8F5] flex items-center gap-1.5 [overflow-wrap:anywhere] break-words whitespace-normal">
+                    <FileCode2 className="h-3.5 w-3.5 text-[#C9A227] shrink-0" />
+                    <span>Production Server &amp; Consent Blocker Remediation Patches</span>
+                  </h2>
+                  <span className="shrink-0 whitespace-nowrap font-mono text-[9.5px] font-bold uppercase text-[#10B981]">
+                    Verified Paid License
+                  </span>
+                </div>
+
+                <div className="grid grid-cols-2 gap-2.5">
+                  {automatedPatches.map((patch) => (
+                    <div
+                      key={patch.id}
+                      className="dossier-card pdf-avoid-break rounded-lg border border-[#C9A227]/35 bg-[#15171C]"
+                    >
+                      <div className="flex items-start justify-between gap-2 rounded-t-lg border-b border-[#262932] bg-[#0D0E11] px-2.5 py-1.5 font-mono text-[9.5px]">
+                        <span className="min-w-0 flex-1 font-bold text-[#FAF8F5] [overflow-wrap:anywhere] break-words whitespace-normal leading-snug">
+                          {patch.title}
+                        </span>
+                        <span className="text-[#C9A227] shrink-0 whitespace-nowrap">
+                          {patch.filename}
+                        </span>
+                      </div>
+                      <pre className="p-2.5 font-mono text-[8.5px] leading-[1.35] text-[#FAF8F5] whitespace-pre-wrap break-words bg-[#0D0E11]/85 rounded-b-lg">
+                        {patch.code.trim()}
+                      </pre>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            ) : (
+              <>
+                <div className="rounded-lg border border-[#C9A227]/40 bg-[#15171C] p-3.5 flex flex-row items-center justify-between gap-3 pdf-avoid-break">
+                  <div className="flex items-start gap-2.5 min-w-0 flex-1">
+                    <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded border border-[#C9A227]/40 bg-[#0D0E11] text-[#C9A227]">
+                      <Lock className="h-4 w-4" />
+                    </div>
+                    <div className="min-w-0 flex-1">
+                      <div className="font-mono text-[11px] font-bold uppercase tracking-wider text-[#FAF8F5] [overflow-wrap:anywhere] break-words whitespace-normal">
+                        Remediation Code Patches &amp; Tailored Legal Notices Locked
+                      </div>
+                      <p className="text-[11px] text-zinc-400 mt-0.5 leading-snug [overflow-wrap:anywhere] break-words whitespace-normal">
+                        Complete the Remediation Workbench unlock to append ready-to-deploy NGINX,
+                        Cloudflare, Express, and Consent Blocker patches plus Page 3 tailored
+                        statutory disclosures to this dossier.
+                      </p>
+                    </div>
+                  </div>
+                  {onOpenUnlockModal && (
+                    <button
+                      type="button"
+                      data-export-strip="true"
+                      onClick={onOpenUnlockModal}
+                      className="btn-gold rounded-lg px-3.5 py-2 text-xs font-mono font-bold uppercase tracking-wider whitespace-nowrap shrink-0 cursor-pointer print:hidden"
+                    >
+                      Unlock Full Pack
+                    </button>
+                  )}
+                </div>
+
+                {/* For free 2-page dossier, official sign-off concludes cleanly on Page 2 */}
+                <OfficialSignOffBlock auditRefId={auditRefId} shaDigest={shaDigest} />
+              </>
+            )}
           </div>
-        )}
+
+          {/* =====================================================================
+            PAGE 3 (ONLY WHEN PAID) — TAILORED STATUTORY NOTICE & OFFICIAL SIGN-OFF
+           ===================================================================== */}
+          {isPaid && (
+            <div
+              data-dossier-page="3"
+              className="dossier-page-break relative rounded-xl border p-4 space-y-3.5"
+              style={{
+                backgroundColor: "#0D0E11",
+                borderColor: "rgba(201, 162, 39, 0.45)",
+              }}
+            >
+              {/* Page 3 Running Header */}
+              <div className="flex items-center justify-between gap-2 border-b border-[#C9A227]/30 pb-2 font-mono text-[10px]">
+                <span className="min-w-0 flex-1 font-bold text-[#C9A227] uppercase tracking-wider [overflow-wrap:anywhere] break-words whitespace-normal">
+                  ASJi WEB AND LEGAL SOLUTION · PAGE 03 · TAILORED STATUTORY NOTICE &amp; SIGN-OFF
+                </span>
+                <span className="shrink-0 text-right text-zinc-400 tabular-nums [overflow-wrap:anywhere] break-words whitespace-normal">
+                  {auditRefId} · {targetDomain}
+                </span>
+              </div>
+
+              {/* Ready-to-Deploy Tailored Statutory Privacy Policy */}
+              <div className="rounded-lg border border-[#C9A227]/40 bg-[#15171C] p-3.5 space-y-2 pdf-avoid-break">
+                <div className="flex items-center justify-between gap-2 border-b border-[#262932] pb-1.5">
+                  <span className="min-w-0 flex-1 font-mono text-[10.5px] font-bold uppercase tracking-wider text-[#C9A227] [overflow-wrap:anywhere] break-words whitespace-normal">
+                    Ready-to-Deploy Tailored Privacy Notice ({legalSolutionSuite.lawName})
+                  </span>
+                  <span className="shrink-0 whitespace-nowrap font-mono text-[9.5px] text-zinc-400">
+                    Authority: {legalSolutionSuite.authority}
+                  </span>
+                </div>
+                <pre className="font-mono text-[10px] leading-[1.45] text-[#FAF8F5] whitespace-pre-wrap break-words bg-[#0D0E11] p-3 rounded border border-[#262932]">
+                  {legalSolutionSuite.samplePrivacyPolicy}
+                </pre>
+              </div>
+
+              {/* Consent Gate & Grievance Charters (2-Column Compact Grid) */}
+              <div className="grid grid-cols-2 gap-3">
+                <div className="dossier-card pdf-avoid-break rounded-lg border border-[#262932] bg-[#15171C] p-3 space-y-1.5">
+                  <div className="font-mono text-[10px] font-bold uppercase tracking-wider text-[#C9A227]">
+                    Zero-Leak Consent Gate Charter
+                  </div>
+                  <pre className="font-mono text-[9.5px] leading-[1.4] text-zinc-200 whitespace-pre-wrap break-words bg-[#0D0E11] p-2.5 rounded border border-[#262932]">
+                    {legalSolutionSuite.sampleConsentGateCharter}
+                  </pre>
+                </div>
+
+                <div className="dossier-card pdf-avoid-break rounded-lg border border-[#262932] bg-[#15171C] p-3 space-y-1.5">
+                  <div className="font-mono text-[10px] font-bold uppercase tracking-wider text-[#C9A227]">
+                    Grievance Officer &amp; Rectification Roadmap
+                  </div>
+                  <pre className="font-mono text-[9.5px] leading-[1.4] text-zinc-200 whitespace-pre-wrap break-words bg-[#0D0E11] p-2.5 rounded border border-[#262932]">
+                    {`${legalSolutionSuite.sampleGrievanceCharter}\n\n${legalSolutionSuite.sampleRectificationRoadmap}`}
+                  </pre>
+                </div>
+              </div>
+
+              {/* Official Gold-Stamped Sign-Off */}
+              <OfficialSignOffBlock auditRefId={auditRefId} shaDigest={shaDigest} />
+            </div>
+          )}
+        </div>
       </div>
     </section>
   );

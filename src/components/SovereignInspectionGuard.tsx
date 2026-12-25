@@ -8,7 +8,11 @@ export function SovereignInspectionGuard() {
   const [lockTimestamp, setLockTimestamp] = useState("");
 
   const triggerSecurityLock = useCallback((triggerReason: string) => {
-    const code = `SEC-${Math.random().toString(36).substring(2, 8).toUpperCase()}`;
+    const bytes = new Uint8Array(4);
+    globalThis.crypto.getRandomValues(bytes);
+    const code = `SEC-${Array.from(bytes, (b) => b.toString(16).padStart(2, "0"))
+      .join("")
+      .toUpperCase()}`;
     setIncidentCode(code);
     setLockTimestamp(new Date().toISOString());
 

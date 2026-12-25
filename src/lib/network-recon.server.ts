@@ -83,29 +83,40 @@ interface DohResponse {
  * Executes a DNS-over-HTTPS (DoH) query using Cloudflare (1.1.1.1) with Google (8.8.8.8) fallback.
  * Guarantees verifiable public DNS resolution regardless of local container DNS limitations.
  */
+const ALLOWED_DOH_TYPES = new Set(["A", "AAAA", "TXT", "MX", "CAA", "NS", "DNSKEY", "DS", "CNAME"]);
+const SAFE_DNS_NAME_RE = /^[a-z0-9_.-]{1,253}$/i;
+
 export async function queryDoh(
   name: string,
   type: string,
   timeoutMs = 4500,
 ): Promise<{ answers: DohAnswer[]; provider: string }> {
+  const cleanName = name.trim().replace(/\.+$/, "");
+  const cleanType = type.trim().toUpperCase();
+  if (!SAFE_DNS_NAME_RE.test(cleanName) || !ALLOWED_DOH_TYPES.has(cleanType)) {
+    return { answers: [], provider: "DoH (Blocked invalid query)" };
+  }
+
   // 1. Try Cloudflare DoH (1.1.1.1)
   const cfController = new AbortController();
   const cfTimer = setTimeout(() => cfController.abort(), timeoutMs);
   try {
-    const cfUrl = `https://cloudflare-dns.com/dns-query?name=${encodeURIComponent(name)}&type=${encodeURIComponent(type)}`;
+    const cfUrl = `https://cloudflare-dns.com/dns-query?name=${encodeURIComponent(cleanName)}&type=${encodeURIComponent(cleanType)}`;
     const res = await fetch(cfUrl, {
       method: "GET",
       headers: {
         Accept: "application/dns-json",
         "User-Agent": "ASJi-Compliance-Oracle/2.0",
       },
+      redirect: "error",
       signal: cfController.signal,
     });
     clearTimeout(cfTimer);
     if (res.ok) {
-      const data = (await res.json()) as DohResponse;
+      const rawText = await readLimitedResponseText(res, 256 * 1024);
+      const data = JSON.parse(rawText) as DohResponse;
       if (Array.isArray(data.Answer) && data.Answer.length > 0) {
-        return { answers: data.Answer, provider: "Cloudflare DoH (1.1.1.1)" };
+        return { answers: data.Answer.slice(0, 64), provider: "Cloudflare DoH (1.1.1.1)" };
       }
     }
   } catch {
@@ -116,20 +127,25 @@ export async function queryDoh(
   const gController = new AbortController();
   const gTimer = setTimeout(() => gController.abort(), timeoutMs);
   try {
-    const gUrl = `https://dns.google/resolve?name=${encodeURIComponent(name)}&type=${encodeURIComponent(type)}`;
+    const gUrl = `https://dns.google/resolve?name=${encodeURIComponent(cleanName)}&type=${encodeURIComponent(cleanType)}`;
     const res = await fetch(gUrl, {
       method: "GET",
       headers: {
         Accept: "application/json",
         "User-Agent": "ASJi-Compliance-Oracle/2.0",
       },
+      redirect: "error",
       signal: gController.signal,
     });
     clearTimeout(gTimer);
     if (res.ok) {
-      const data = (await res.json()) as DohResponse;
+      const rawText = await readLimitedResponseText(res, 256 * 1024);
+      const data = JSON.parse(rawText) as DohResponse;
       if (Array.isArray(data.Answer) && data.Answer.length > 0) {
-        return { answers: data.Answer, provider: "Google Public DNS DoH (8.8.8.8)" };
+        return {
+          answers: data.Answer.slice(0, 64),
+          provider: "Google Public DNS DoH (8.8.8.8)",
+        };
       }
     }
   } catch {
@@ -140,11 +156,11 @@ export async function queryDoh(
 }
 
 /**
- * 1. Direct fetch with full real-Chrome headers (12s timeout)
+ * 1. Direct fetch with full real-Chrome headers (8s timeout, max 2 MB body)
  */
 export async function directChromeFetch(
   targetUrl: string,
-  timeoutMs = 12000,
+  timeoutMs = 8000,
 ): Promise<{
   status: number;
   finalUrl: string;
@@ -211,88 +227,6 @@ export async function directChromeFetch(
       cookies: [],
       error: msg,
     };
-  }
-}
-
-/**
- * 2. Remote rendered fetch via PUPPETEER_SERVICE_URL (Browserless)
- */
-export async function puppeteerRemoteRender(
-  targetUrl: string,
-  timeoutMs = 25000,
-): Promise<{
-  status: number;
-  finalUrl: string;
-  html: string;
-  headers: Record<string, string>;
-  cookies: string[];
-  requests: string[];
-  consentText?: string;
-  error?: string;
-} | null> {
-  const serviceEndpoint =
-    process.env.PUPPETEER_SERVICE_URL ||
-    process.env.RENDER_SERVICE_URL ||
-    process.env.HEADLESS_CHROME_URL;
-
-  if (
-    !serviceEndpoint ||
-    !serviceEndpoint.trim() ||
-    (!serviceEndpoint.startsWith("http://") && !serviceEndpoint.startsWith("https://"))
-  ) {
-    return null;
-  }
-
-  const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), timeoutMs);
-
-  try {
-    const res = await fetch(serviceEndpoint.trim(), {
-      method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-        Accept: "application/json",
-      },
-      body: JSON.stringify({
-        url: targetUrl,
-        waitForNetworkIdle: true,
-        extraWaitMs: 4000,
-        recordRequests: true,
-        recordCookies: true,
-        userAgent: DESKTOP_CHROME_UA,
-      }),
-      signal: controller.signal,
-    });
-
-    clearTimeout(timer);
-
-    if (res.ok) {
-      const data = (await res.json()) as {
-        status?: number;
-        html?: string;
-        content?: string;
-        finalUrl?: string;
-        cookies?: string[];
-        requests?: string[];
-        headers?: Record<string, string>;
-        responseHeaders?: Record<string, string>;
-        consentText?: string;
-      };
-
-      return {
-        status: data.status || 200,
-        finalUrl: data.finalUrl || targetUrl,
-        html: data.html || data.content || "",
-        headers: data.responseHeaders || data.headers || {},
-        cookies: data.cookies || [],
-        requests: data.requests || [],
-        consentText: data.consentText,
-      };
-    }
-    return null;
-  } catch {
-    clearTimeout(timer);
-    return null;
   }
 }
 

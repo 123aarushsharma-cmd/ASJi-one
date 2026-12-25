@@ -237,8 +237,8 @@ export function ScanLoader({ progress, url }: { progress: number; url: string })
             </div>
             <div className="w-full bg-[#0D0E11] h-1.5 rounded-full overflow-hidden border border-[#262932]">
               <div
-                className="h-full bg-[#C9A227] transition-all duration-200 ease-out"
-                style={{ width: `${p}%` }}
+                className="h-full w-full bg-[#C9A227] origin-left transition-transform duration-150 ease-out will-change-transform"
+                style={{ transform: `scaleX(${Math.max(0, Math.min(1, p / 100))}) translateZ(0)` }}
               />
             </div>
           </div>

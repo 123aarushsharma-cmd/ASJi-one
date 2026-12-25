@@ -10,7 +10,7 @@ import {
   type ErrorComponentProps,
 } from "@tanstack/react-router";
 import { useEffect, type ReactNode } from "react";
-import { motion, AnimatePresence } from "motion/react";
+import { motion, AnimatePresence, MotionConfig } from "motion/react";
 import { AlertTriangle } from "lucide-react";
 
 import appCss from "../styles.css?url";
@@ -19,12 +19,14 @@ import { CookieConsent } from "@/components/CookieConsent";
 import { GrievancePortalModal } from "@/components/GrievancePortalModal";
 import { SovereignInspectionGuard } from "@/components/SovereignInspectionGuard";
 import { AuthProvider } from "@/lib/auth-context";
+import { TopNavbar } from "@/components/TopNavbar";
 import { MobileFloatingNavbar } from "@/components/MobileFloatingNavbar";
+import { ASJiVectorLogo } from "@/components/ASJiVectorLogo";
 
 function NotFoundComponent() {
   return (
-    <div className="flex min-h-screen items-center justify-center bg-background px-4">
-      <div className="max-w-md text-center">
+    <div className="flex min-h-[70vh] items-center justify-center bg-transparent px-4">
+      <div className="max-w-md text-center glass-surface p-8">
         <h1 className="text-7xl font-bold text-foreground">404</h1>
         <h2 className="mt-4 text-xl font-semibold text-foreground">Page not found</h2>
         <p className="mt-2 text-sm text-muted-foreground">
@@ -47,9 +49,25 @@ function ErrorComponent({ error, reset }: ErrorComponentProps) {
   console.error(error);
   const router = useRouter();
   const errorMessage = error instanceof Error ? error.message : String(error || "");
+  const isDynamicImportError =
+    /failed to fetch dynamically imported module|importing a module script failed|loading chunk/i.test(
+      errorMessage,
+    );
+
   useEffect(() => {
     reportLovableError(error, { boundary: "tanstack_root_error_component" });
-  }, [error]);
+    if (isDynamicImportError && typeof window !== "undefined") {
+      try {
+        const lastReload = Number(sessionStorage.getItem("asji_chunk_reload_ts") || "0");
+        if (Date.now() - lastReload > 15_000) {
+          sessionStorage.setItem("asji_chunk_reload_ts", String(Date.now()));
+          window.location.reload();
+        }
+      } catch {
+        // ignore storage restrictions
+      }
+    }
+  }, [error, isDynamicImportError]);
 
   const handleHardReset = () => {
     try {
@@ -64,9 +82,9 @@ function ErrorComponent({ error, reset }: ErrorComponentProps) {
   };
 
   return (
-    <div className="flex min-h-screen items-center justify-center bg-[#0D0E11] px-4">
-      <div className="max-w-lg text-center rounded-xl border border-[#262932] bg-[#15171C] p-8">
-        <div className="inline-flex items-center justify-center h-12 w-12 rounded-lg bg-[#C9A227]/10 border border-[#C9A227]/40 text-[#C9A227] mb-3">
+    <div className="flex min-h-screen items-center justify-center bg-[#07090E] px-4">
+      <div className="max-w-lg text-center glass-surface p-8">
+        <div className="inline-flex items-center justify-center h-12 w-12 rounded-lg bg-[#C59B27]/10 border border-[#C59B27]/40 text-[#C59B27] mb-3">
           <AlertTriangle className="h-5 w-5" />
         </div>
         <h1 className="text-2xl font-bold tracking-tight text-[#FAF8F5] font-display">
@@ -78,7 +96,7 @@ function ErrorComponent({ error, reset }: ErrorComponentProps) {
         </p>
 
         {errorMessage && (
-          <div className="mt-4 p-3 bg-[#0D0E11] border border-[#262932] rounded-lg text-left text-xs font-mono text-[#A1A1AA] overflow-x-auto max-h-24">
+          <div className="mt-4 p-3 bg-[#07090E] border border-[#262932] rounded-lg text-left text-xs font-mono text-[#A1A1AA] overflow-x-auto max-h-24">
             <code>{errorMessage}</code>
           </div>
         )}
@@ -86,16 +104,20 @@ function ErrorComponent({ error, reset }: ErrorComponentProps) {
         <div className="mt-6 flex flex-wrap justify-center gap-3">
           <button
             onClick={() => {
+              if (isDynamicImportError && typeof window !== "undefined") {
+                window.location.reload();
+                return;
+              }
               router.invalidate();
               reset();
             }}
-            className="inline-flex items-center justify-center rounded-lg bg-[#C9A227] px-5 py-2.5 text-sm font-semibold text-[#0D0E11] transition-colors hover:bg-[#DFB842] cursor-pointer"
+            className="inline-flex items-center justify-center rounded-lg bg-[#C59B27] px-5 py-2.5 text-sm font-semibold text-[#07090E] transition-colors hover:bg-[#DFB842] cursor-pointer"
           >
             Reload Scanner
           </button>
           <button
             onClick={handleHardReset}
-            className="inline-flex items-center justify-center rounded-lg border border-[#262932] bg-[#0D0E11] px-5 py-2.5 text-sm font-semibold text-[#FAF8F5] transition-colors hover:border-[#C9A227]/50 cursor-pointer"
+            className="inline-flex items-center justify-center rounded-lg border border-[#262932] bg-[#07090E] px-5 py-2.5 text-sm font-semibold text-[#FAF8F5] transition-colors hover:border-[#C59B27]/50 cursor-pointer"
           >
             Fresh Session
           </button>
@@ -159,7 +181,7 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
       { rel: "preconnect", href: "https://fonts.gstatic.com", crossOrigin: "anonymous" },
       {
         rel: "stylesheet",
-        href: "https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600;700&family=Playfair+Display:ital,wght@0,500;0,600;0,700;0,800;1,400&display=swap",
+        href: "https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,600;9..144,700&family=JetBrains+Mono:wght@400;500;600&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap",
         crossOrigin: "anonymous",
       },
       {
@@ -179,14 +201,14 @@ function RootShell({ children }: { children: ReactNode }) {
     <html
       lang="en"
       suppressHydrationWarning
-      className="w-full max-w-full overflow-x-hidden min-h-screen bg-background"
+      className="w-full max-w-full overflow-x-hidden min-h-screen bg-[#07090E]"
     >
       <head>
         <HeadContent />
       </head>
       <body
         suppressHydrationWarning
-        className="w-full max-w-full overflow-x-hidden min-h-screen bg-background text-foreground antialiased"
+        className="w-full max-w-full overflow-x-hidden min-h-screen obsidian-canvas text-foreground antialiased"
       >
         {children}
         <Scripts />
@@ -197,6 +219,7 @@ function RootShell({ children }: { children: ReactNode }) {
 function RootComponent() {
   const { queryClient } = Route.useRouteContext();
   const location = useLocation();
+  const isAdminRoute = location.pathname.startsWith("/admin");
 
   useEffect(() => {
     const handleAdminHash = () => {
@@ -213,26 +236,44 @@ function RootComponent() {
   }, []);
 
   return (
-    <QueryClientProvider client={queryClient}>
-      <AuthProvider>
-        {/* Required: nested routes render here. Removing <Outlet /> breaks all child routes. */}
-        <AnimatePresence mode="wait" initial={false}>
-          <motion.div
-            key={location.pathname}
-            initial={{ opacity: 0, y: 6 }}
-            animate={{ opacity: 1, y: 0 }}
-            exit={{ opacity: 0, y: -6 }}
-            transition={{ duration: 0.25, ease: [0.16, 1, 0.3, 1] }}
-            className="w-full"
-          >
-            <Outlet />
-          </motion.div>
-        </AnimatePresence>
-        <CookieConsent />
-        <GrievancePortalModal />
-        <SovereignInspectionGuard />
-        <MobileFloatingNavbar />
-      </AuthProvider>
-    </QueryClientProvider>
+    <MotionConfig reducedMotion="user">
+      <QueryClientProvider client={queryClient}>
+        <AuthProvider>
+          {!isAdminRoute && (
+            <div
+              aria-hidden="true"
+              className="fixed inset-0 z-0 pointer-events-none flex items-center justify-center overflow-hidden print:hidden"
+            >
+              <div className="h-[min(78vw,540px)] w-[min(78vw,540px)] opacity-[0.045] animate-crest-watermark">
+                <ASJiVectorLogo className="h-full w-full rounded-full" idSuffix="bg_watermark" />
+              </div>
+            </div>
+          )}
+
+          {!isAdminRoute && <TopNavbar />}
+          {!isAdminRoute && <div aria-hidden="true" className="h-12 shrink-0 print:hidden" />}
+
+          {/* Required: nested routes render here. Removing <Outlet /> breaks all child routes. */}
+          <div className="relative z-10 w-full">
+            <AnimatePresence mode="wait" initial={false}>
+              <motion.div
+                key={location.pathname}
+                initial={{ opacity: 0, y: 6 }}
+                animate={{ opacity: 1, y: 0 }}
+                exit={{ opacity: 0, y: -4 }}
+                transition={{ duration: 0.2, ease: [0.16, 1, 0.3, 1] }}
+                className="w-full"
+              >
+                <Outlet />
+              </motion.div>
+            </AnimatePresence>
+          </div>
+          <CookieConsent />
+          <GrievancePortalModal />
+          <SovereignInspectionGuard />
+          <MobileFloatingNavbar />
+        </AuthProvider>
+      </QueryClientProvider>
+    </MotionConfig>
   );
 }

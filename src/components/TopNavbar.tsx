@@ -1,105 +1,124 @@
-import React from "react";
+import { useEffect, useState } from "react";
+import { Link, useLocation } from "@tanstack/react-router";
 import { motion } from "motion/react";
-import { Shield, Globe, Scale, CreditCard, Building2, Lock } from "lucide-react";
+import { ShieldCheck } from "lucide-react";
 import { ASJiBrandLockup } from "./ASJiBrandLockup";
+import { ScrollProgressHairline } from "./MotionPrimitives";
 
-interface TopNavbarProps {
-  activeTab: "scanner" | "atlas" | "politech" | "pricing" | "about";
-  setActiveTab: (tab: "scanner" | "atlas" | "politech" | "pricing" | "about") => void;
-  onOpenUnlockModal: () => void;
+interface NavItem {
+  to: "/" | "/atlas" | "/politech" | "/coreintegra" | "/adr" | "/pricing";
+  label: string;
 }
 
-const NAV_ITEMS = [
-  { id: "scanner", label: "Scan", icon: Shield },
-  { id: "atlas", label: "Atlas", icon: Globe },
-  { id: "politech", label: "PoliTech", icon: Scale },
-  { id: "pricing", label: "Pricing", icon: CreditCard },
-  { id: "about", label: "About", icon: Building2 },
-] as const;
+const PRIMARY_NAV_ITEMS: readonly NavItem[] = [
+  { to: "/", label: "Scanner" },
+  { to: "/atlas", label: "Laws Atlas" },
+  { to: "/politech", label: "PoliTech" },
+  { to: "/coreintegra", label: "CoreIntegra" },
+  { to: "/adr", label: "ADR Suite" },
+  { to: "/pricing", label: "Pricing" },
+];
 
-export function TopNavbar({ activeTab, setActiveTab, onOpenUnlockModal }: TopNavbarProps) {
-  const handleNavClick = (id: "scanner" | "atlas" | "politech" | "pricing" | "about") => {
-    setActiveTab(id);
-    if (typeof window !== "undefined") {
-      window.location.hash = `#${id}`;
-      window.dispatchEvent(new CustomEvent("asji:tab-change", { detail: id }));
-      window.scrollTo({ top: 0, behavior: "smooth" });
-    }
-  };
+function isRouteActive(pathname: string, to: string): boolean {
+  if (to === "/") return pathname === "/";
+  return pathname === to || pathname.startsWith(`${to}/`);
+}
+
+export function TopNavbar() {
+  const location = useLocation();
+  const [scrolled, setScrolled] = useState(false);
+
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    const onScroll = () => setScrolled(window.scrollY > 12);
+    onScroll();
+    window.addEventListener("scroll", onScroll, { passive: true });
+    return () => window.removeEventListener("scroll", onScroll);
+  }, []);
+
+  const aboutActive = isRouteActive(location.pathname, "/about");
 
   return (
-    <header className="sticky top-0 z-40 w-full border-b border-[#C9A227]/25 bg-[#0D0E11]/88 backdrop-blur-xl transition-colors duration-300">
-      <div className="max-w-[1440px] mx-auto px-4 sm:px-6 lg:px-10 flex h-16 items-center justify-between gap-3 lg:gap-8 flex-nowrap">
-        {/* Zone 1: Brand Logo & Two-Line Executive Lockup (Left on All Viewports) */}
-        <motion.button
-          type="button"
-          onClick={() => handleNavClick("scanner")}
-          whileTap={{ scale: 0.97 }}
-          transition={{ duration: 0.16, ease: [0.16, 1, 0.3, 1] }}
-          className="flex items-center cursor-pointer group shrink-0 text-left whitespace-nowrap focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-[#C9A227] rounded-lg"
-          aria-label="ASJi One — Trust Intelligence Home"
-        >
-          <ASJiBrandLockup size="navbar" idSuffix="navbar_logo" />
-        </motion.button>
+    <header
+      className={`asji-top-navbar fixed top-0 inset-x-0 z-50 w-full transition-all duration-300 print:hidden ${
+        scrolled
+          ? "bg-[#080B13]/68 border-b border-[#C59B27]/32 shadow-[inset_0_1px_0_rgba(255,255,255,0.08),0_12px_32px_-14px_rgba(0,0,0,0.88)]"
+          : "bg-[#080B13]/42 border-b border-white/[0.09] shadow-[inset_0_1px_0_rgba(255,255,255,0.06)]"
+      }`}
+      style={{
+        backdropFilter: "blur(24px) saturate(180%)",
+        WebkitBackdropFilter: "blur(24px) saturate(180%)",
+      }}
+    >
+      <div
+        aria-hidden="true"
+        className="pointer-events-none absolute inset-x-0 top-0 h-px bg-gradient-to-r from-transparent via-white/20 to-transparent"
+      />
 
-        {/* Zone 2: Desktop Navigation Links (1024px+ / lg+ Only) */}
+      <div className="mx-auto flex h-12 max-w-[1440px] items-center justify-between gap-2 px-3 sm:px-6 lg:px-10">
+        {/* Brand + Live Shield Indicator */}
+        <div className="flex min-w-0 items-center gap-2 sm:gap-3">
+          <Link
+            to="/"
+            className="flex shrink-0 items-center whitespace-nowrap rounded-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#DFB842]"
+            aria-label="ASJi One — Home"
+          >
+            <ASJiBrandLockup size="navbar" idSuffix="navbar_logo" />
+          </Link>
+
+          <span className="inline-flex shrink-0 items-center gap-1 rounded-md border border-[#10B981]/30 bg-[#10B981]/10 px-2 py-0.5 font-mono text-[10px] font-medium text-[#34D399] whitespace-nowrap">
+            <ShieldCheck className="h-3 w-3 shrink-0" />
+            <span>Live Shield</span>
+          </span>
+        </div>
+
+        {/* Tablet & Desktop Primary Navigation */}
         <nav
           aria-label="Primary navigation"
-          className="hidden lg:flex items-center justify-center gap-1.5 xl:gap-2 min-w-0 flex-nowrap"
+          className="hidden md:flex items-center gap-0.5 lg:gap-1.5 xl:gap-2"
         >
-          {NAV_ITEMS.map((item) => {
-            const Icon = item.icon;
-            const isActive = activeTab === item.id;
+          {PRIMARY_NAV_ITEMS.map((item) => {
+            const active = isRouteActive(location.pathname, item.to);
             return (
-              <motion.button
-                key={item.id}
-                type="button"
-                onClick={() => handleNavClick(item.id)}
-                whileTap={{ scale: 0.96 }}
-                transition={{ duration: 0.16, ease: [0.16, 1, 0.3, 1] }}
-                className={`relative flex items-center justify-center gap-1.5 rounded-lg px-3 py-1.5 text-[11px] font-mono font-medium transition-colors duration-200 cursor-pointer whitespace-nowrap shrink-0 focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-[#C9A227] ${
-                  isActive ? "text-[#FAF8F5]" : "text-muted-foreground hover:text-[#FAF8F5]"
+              <Link
+                key={item.to}
+                to={item.to}
+                className={`relative inline-flex min-h-[36px] items-center rounded-md px-2 lg:px-2.5 text-[12px] lg:text-[13px] font-sans font-medium whitespace-nowrap transition-colors duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#DFB842] ${
+                  active
+                    ? "text-[#FAF8F5] bg-white/[0.06]"
+                    : "text-zinc-300 hover:text-[#FAF8F5] hover:bg-white/[0.04]"
                 }`}
               >
-                {isActive && (
+                <span>{item.label}</span>
+                {active && (
                   <motion.span
-                    layoutId="topNavActivePill"
-                    transition={{
-                      type: "spring",
-                      stiffness: 420,
-                      damping: 32,
-                      mass: 0.7,
-                    }}
-                    className="absolute inset-0 rounded-lg border border-[#C9A227]/55 bg-[#C9A227]/15 shadow-[0_0_16px_-4px_rgba(201,162,39,0.28)]"
+                    layoutId="topNavUnderline"
+                    transition={{ type: "spring", stiffness: 500, damping: 38 }}
+                    className="absolute inset-x-2 bottom-0.5 h-[2px] rounded-full bg-gradient-to-r from-[#C59B27] via-[#DFB842] to-[#C59B27]"
                   />
                 )}
-                <Icon
-                  className={`relative z-10 h-3.5 w-3.5 shrink-0 transition-colors duration-200 ${
-                    isActive ? "text-[#C9A227]" : "text-muted-foreground"
-                  }`}
-                />
-                <span className="relative z-10">{item.label}</span>
-              </motion.button>
+              </Link>
             );
           })}
         </nav>
 
-        {/* Zone 3: Payment Unlock CTA Button (Always visible on Right across Mobile, Tablet & Desktop) */}
-        <div className="flex items-center shrink-0">
-          <motion.button
-            type="button"
-            onClick={onOpenUnlockModal}
-            whileHover={{ y: -1 }}
-            whileTap={{ scale: 0.96 }}
-            transition={{ duration: 0.18, ease: [0.16, 1, 0.3, 1] }}
-            className="btn-gold rounded-lg px-3.5 sm:px-4 py-2 text-[11px] font-mono font-semibold cursor-pointer flex items-center gap-1.5 whitespace-nowrap shrink-0 shadow-[0_6px_20px_-6px_rgba(201,162,39,0.5)]"
-            aria-label="Unlock Remediation & Compliance Suite"
+        {/* Right Control (About link across all viewports; no three-lines hamburger menu) */}
+        <div className="flex shrink-0 items-center">
+          <Link
+            to="/about"
+            className={`inline-flex h-8 items-center rounded-lg border px-3 text-[12px] font-sans font-medium whitespace-nowrap transition-all duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#DFB842] ${
+              aboutActive
+                ? "border-[#DFB842]/70 bg-[#C59B27]/18 text-[#FAF8F5]"
+                : "border-[#C59B27]/26 bg-white/[0.04] text-zinc-200 hover:border-[#DFB842]/55 hover:text-[#DFB842]"
+            }`}
           >
-            <Lock className="h-3.5 w-3.5 shrink-0" />
-            <span>Unlock</span>
-          </motion.button>
+            <span>About</span>
+          </Link>
         </div>
       </div>
+
+      {/* Scroll-linked razor-thin gold progress hairline */}
+      <ScrollProgressHairline />
     </header>
   );
 }

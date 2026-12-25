@@ -25,11 +25,19 @@ export function ASJiBrandLockup({
         ? "h-11 w-11 sm:h-12 sm:w-12"
         : size === "footer"
           ? "h-10 w-10 sm:h-11 sm:w-11"
-          : "h-9 w-9 sm:h-10 sm:w-10";
+          : "h-7 w-7 sm:h-8 sm:w-8";
 
-  const titleClasses = size === "report" ? "text-2xl lg:text-[28px]" : "text-lg lg:text-xl";
+  const titleClasses =
+    size === "report"
+      ? "text-2xl lg:text-[28px]"
+      : size === "navbar"
+        ? "text-[15px] lg:text-base"
+        : "text-lg lg:text-xl";
 
-  const taglineClasses = "text-[7.5px] lg:text-[8px] font-medium tracking-[0.24em] leading-none";
+  const taglineClasses =
+    size === "navbar"
+      ? "text-[6.5px] lg:text-[7px] font-medium tracking-[0.22em] leading-none"
+      : "text-[7.5px] lg:text-[8px] font-medium tracking-[0.24em] leading-none";
 
   return (
     <div className={`inline-flex items-center gap-2.5 sm:gap-3 min-w-0 text-left ${className}`}>

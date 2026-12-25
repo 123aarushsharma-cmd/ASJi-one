@@ -39,8 +39,8 @@ const ORBIT_NODES = [
 
 /**
  * Interactive SVG Orbital Compliance Radar rendered behind the Hero Scanner.
- * Consumes --radar-x and --radar-y CSS variables updated from pointer movement
- * on the hero stage for 60fps parallax depth without React re-renders.
+ * Uses GPU-composited keyframes with translateZ(0) baked inside the animation
+ * so multi-ring rotation and conical radar sweep execute cleanly at high FPS.
  */
 export function HeroOrbitalRadar() {
   return (
@@ -49,24 +49,28 @@ export function HeroOrbitalRadar() {
       className="pointer-events-none absolute inset-0 flex items-center justify-center overflow-hidden"
     >
       <div
-        className="relative h-[580px] w-[580px] sm:h-[700px] sm:w-[700px] lg:h-[780px] lg:w-[780px] opacity-65 transition-transform duration-500 ease-out"
+        className="relative h-[580px] w-[580px] sm:h-[700px] sm:w-[700px] lg:h-[780px] lg:w-[780px] opacity-75 transition-transform duration-300 ease-out will-change-transform"
         style={{
           transform: "translate3d(var(--radar-x, 0px), var(--radar-y, 0px), 0)",
+          backfaceVisibility: "hidden",
         }}
       >
-        <svg viewBox={`0 0 ${RADAR_SIZE} ${RADAR_SIZE}`} className="h-full w-full">
+        {/* Static Layer: Glow, Crosshairs & Degree Ticks */}
+        <svg viewBox={`0 0 ${RADAR_SIZE} ${RADAR_SIZE}`} className="absolute inset-0 h-full w-full">
           <defs>
             <radialGradient id="heroRadarGlow" cx="50%" cy="50%" r="50%">
-              <stop offset="0%" stopColor="#C9A227" stopOpacity="0.09" />
-              <stop offset="55%" stopColor="#C9A227" stopOpacity="0.025" />
+              <stop offset="0%" stopColor="#C9A227" stopOpacity="0.12" />
+              <stop offset="55%" stopColor="#C9A227" stopOpacity="0.03" />
               <stop offset="100%" stopColor="#0D0E11" stopOpacity="0" />
             </radialGradient>
+            <linearGradient id="heroRadarBeamGrad" x1="50%" y1="50%" x2="100%" y2="0%">
+              <stop offset="0%" stopColor="#DFB842" stopOpacity="0.18" />
+              <stop offset="100%" stopColor="#DFB842" stopOpacity="0" />
+            </linearGradient>
           </defs>
 
-          {/* Ambient Radial Core */}
           <circle cx={CENTER} cy={CENTER} r="320" fill="url(#heroRadarGlow)" />
 
-          {/* Crosshair Axis Hairlines */}
           <line
             x1="40"
             y1={CENTER}
@@ -86,7 +90,6 @@ export function HeroOrbitalRadar() {
             strokeDasharray="3 6"
           />
 
-          {/* Coordinate Degree Ticks & Cardinal Bearings */}
           <g>
             {DEGREE_TICKS.map((t) => (
               <g key={t.deg}>
@@ -97,7 +100,7 @@ export function HeroOrbitalRadar() {
                   y2={t.y2}
                   stroke={t.isCardinal ? "#C9A227" : "#334155"}
                   strokeWidth={t.isCardinal ? "1.3" : "0.8"}
-                  opacity={t.isCardinal ? "0.65" : "0.45"}
+                  opacity={t.isCardinal ? "0.7" : "0.45"}
                 />
                 {t.isCardinal && (
                   <text
@@ -106,7 +109,7 @@ export function HeroOrbitalRadar() {
                     textAnchor="middle"
                     dominantBaseline="central"
                     fill="#C9A227"
-                    opacity="0.45"
+                    opacity="0.55"
                     fontSize="9"
                     fontFamily="JetBrains Mono, monospace"
                     fontWeight="600"
@@ -117,74 +120,97 @@ export function HeroOrbitalRadar() {
               </g>
             ))}
           </g>
+        </svg>
 
-          {/* Outer Slow-Rotating Gold Orbital Ring */}
-          <g
-            className="animate-[spin_68s_linear_infinite]"
-            style={{ transformOrigin: `${CENTER}px ${CENTER}px` }}
-          >
-            <circle
-              cx={CENTER}
-              cy={CENTER}
-              r="294"
-              fill="none"
-              stroke="#C9A227"
-              strokeWidth="0.9"
-              strokeDasharray="6 10"
-              opacity="0.34"
-            />
-            <circle
-              cx={CENTER}
-              cy={CENTER}
-              r="260"
-              fill="none"
-              stroke="#334155"
-              strokeWidth="0.8"
-              opacity="0.4"
-            />
-          </g>
+        {/* GPU Layer 1: Conical Gold Radar Sweep Beam */}
+        <svg
+          viewBox={`0 0 ${RADAR_SIZE} ${RADAR_SIZE}`}
+          className="absolute inset-0 h-full w-full will-change-transform"
+          style={{ animation: "radar-sweep 9s linear infinite", backfaceVisibility: "hidden" }}
+        >
+          <path
+            d={`M ${CENTER} ${CENTER} L ${CENTER} ${CENTER - 294} A 294 294 0 0 1 ${CENTER + 207.89} ${CENTER - 207.89} Z`}
+            fill="url(#heroRadarBeamGrad)"
+          />
+          <line
+            x1={CENTER}
+            y1={CENTER}
+            x2={CENTER}
+            y2={CENTER - 294}
+            stroke="#DFB842"
+            strokeWidth="1"
+            opacity="0.35"
+          />
+        </svg>
 
-          {/* Middle Counter-Rotating Slate & Gold Ring with Pulsing Coordinate Nodes */}
-          <g
-            className="animate-[spin_46s_linear_infinite_reverse]"
-            style={{ transformOrigin: `${CENTER}px ${CENTER}px` }}
-          >
-            <circle
-              cx={CENTER}
-              cy={CENTER}
-              r="220"
-              fill="none"
-              stroke="#C9A227"
-              strokeWidth="0.9"
-              strokeDasharray="2 7"
-              opacity="0.32"
-            />
-            <circle
-              cx={CENTER}
-              cy={CENTER}
-              r="155"
-              fill="none"
-              stroke="#475569"
-              strokeWidth="0.85"
-              strokeDasharray="10 6"
-              opacity="0.42"
-            />
+        {/* GPU Layer 2: Outer Rotating Gold Orbital Ring */}
+        <svg
+          viewBox={`0 0 ${RADAR_SIZE} ${RADAR_SIZE}`}
+          className="absolute inset-0 h-full w-full will-change-transform"
+          style={{ animation: "spin-slow 34s linear infinite", backfaceVisibility: "hidden" }}
+        >
+          <circle
+            cx={CENTER}
+            cy={CENTER}
+            r="294"
+            fill="none"
+            stroke="#C9A227"
+            strokeWidth="1"
+            strokeDasharray="6 10"
+            opacity="0.42"
+          />
+          <circle
+            cx={CENTER}
+            cy={CENTER}
+            r="260"
+            fill="none"
+            stroke="#334155"
+            strokeWidth="0.9"
+            opacity="0.45"
+          />
+        </svg>
 
-            {ORBIT_NODES.map((node) => (
-              <g key={node.id}>
-                <circle
-                  cx={node.cx}
-                  cy={node.cy}
-                  r="8"
-                  fill="#C9A227"
-                  opacity="0.16"
-                  className="animate-radar-node"
-                  style={{ animationDelay: node.delay }}
-                />
-                <circle cx={node.cx} cy={node.cy} r="2.6" fill="#C9A227" opacity="0.85" />
-              </g>
-            ))}
-          </g>
+        {/* GPU Layer 3: Middle Counter-Rotating Slate & Gold Ring with Opacity-Pulsed Nodes */}
+        <svg
+          viewBox={`0 0 ${RADAR_SIZE} ${RADAR_SIZE}`}
+          className="absolute inset-0 h-full w-full will-change-transform"
+          style={{ animation: "spin-reverse 24s linear infinite", backfaceVisibility: "hidden" }}
+        >
+          <circle
+            cx={CENTER}
+            cy={CENTER}
+            r="220"
+            fill="none"
+            stroke="#C9A227"
+            strokeWidth="1"
+            strokeDasharray="2 7"
+            opacity="0.38"
+          />
+          <circle
+            cx={CENTER}
+            cy={CENTER}
+            r="155"
+            fill="none"
+            stroke="#475569"
+            strokeWidth="0.9"
+            strokeDasharray="10 6"
+            opacity="0.48"
+          />
+
+          {ORBIT_NODES.map((node) => (
+            <g key={node.id}>
+              <circle
+                cx={node.cx}
+                cy={node.cy}
+                r="8"
+                fill="#C9A227"
+                opacity="0.28"
+                className="animate-radar-node"
+                style={{ animationDelay: node.delay }}
+              />
+              <circle cx={node.cx} cy={node.cy} r="2.8" fill="#DFB842" opacity="0.9" />
+            </g>
+          ))}
         </svg>
       </div>
     </div>

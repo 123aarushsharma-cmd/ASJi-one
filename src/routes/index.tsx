@@ -1,38 +1,29 @@
-import { createFileRoute } from "@tanstack/react-router";
+import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import { useEffect, useRef, useState } from "react";
 import {
   AlertCircle,
-  AlertTriangle,
   Award,
-  CheckCircle2,
   Download,
   Globe,
   Loader2,
-  RefreshCw,
   ShieldCheck,
-  ChevronDown,
-  ChevronUp,
-  Key,
-  FileCode2,
-  Shield,
-  XCircle,
-  Scale,
   Lock,
   ArrowRight,
+  Scale,
+  Layers,
+  Gavel,
 } from "lucide-react";
 import { toast } from "sonner";
 import { downloadReportAsPdf } from "@/lib/pdf-export";
-import { motion, AnimatePresence } from "motion/react";
-import { TopNavbar } from "@/components/TopNavbar";
-import { SovereignTelemetryGlobe } from "@/components/SovereignTelemetryGlobe";
-import { HeroOrbitalRadar } from "@/components/HeroOrbitalRadar";
-import { StatutoryTicker } from "@/components/StatutoryTicker";
 import { SpecularCard } from "@/components/SpecularCard";
-import { WorldLawsAtlas } from "@/components/WorldLawsAtlas";
-import { PoliTechPage } from "@/components/pages/PoliTechPage";
-import { PricingPage } from "@/components/pages/PricingPage";
-import { AboutPage } from "@/components/pages/AboutPage";
+import {
+  AnimatedCounter,
+  HeroEntrance,
+  RevealSection,
+  StaggerGrid,
+  StaggerItem,
+} from "@/components/MotionPrimitives";
 import { LegalModal } from "@/components/LegalModal";
 import { ScanLoader } from "@/components/ScanLoader";
 import { ScoreWheel } from "@/components/ScoreWheel";
@@ -41,10 +32,7 @@ import { ASJiLetterheadReport } from "@/components/ASJiLetterheadReport";
 import { RemediationBillingModal } from "@/components/RemediationBillingModal";
 import { RemediationViewer } from "@/components/RemediationViewer";
 import { IntermediaryShieldCard } from "@/components/IntermediaryShieldCard";
-import { SovereignLegalMatrix } from "@/components/SovereignLegalMatrix";
 import { StatutoryLegalSolutionCard } from "@/components/StatutoryLegalSolutionCard";
-import { StatutoryGrievanceNotice } from "@/components/StatutoryGrievanceNotice";
-import type { RetentionOption } from "@/components/AutoDeletionSecurity";
 import { Footer } from "@/components/Footer";
 import { detectInput, sanitizeAuditInput, validateAuditInput } from "@/lib/audit-input";
 import {
@@ -67,6 +55,74 @@ import { STATUTORY_FRAMEWORKS } from "@/lib/audit-statutes";
 const SCAN_RATE_LIMIT_MAX = 6;
 const SCAN_RATE_LIMIT_WINDOW_MS = 60_000;
 const SCAN_TIMESTAMPS_KEY = "asji_scan_timestamps";
+
+const LEGACY_HASH_ROUTES: Record<
+  string,
+  "/atlas" | "/politech" | "/coreintegra" | "/adr" | "/pricing" | "/about"
+> = {
+  atlas: "/atlas",
+  politech: "/politech",
+  coreintegra: "/coreintegra",
+  adr: "/adr",
+  pricing: "/pricing",
+  about: "/about",
+};
+
+const PLATFORM_MODULES = [
+  {
+    to: "/atlas" as const,
+    kicker: "01",
+    title: "15-Law Privacy Atlas",
+    summary: "Compare statutory fines, breach deadlines, and regulators across 15 jurisdictions.",
+    icon: Globe,
+  },
+  {
+    to: "/coreintegra" as const,
+    kicker: "02",
+    title: "CoreIntegra PRO",
+    summary: "Operationalize RoPA registers, consent ledgers, DSR tickets, and breach SOPs.",
+    icon: Layers,
+  },
+  {
+    to: "/adr" as const,
+    kicker: "03",
+    title: "ADR Suite",
+    summary: "Compile Bates-stamped e-bundles, scan dispute clauses, and redact ODR PII.",
+    icon: Gavel,
+  },
+  {
+    to: "/politech" as const,
+    kicker: "04",
+    title: "PoliTech Compliance",
+    summary: "Generate multilingual voter data notices and political ad-disclosure packs.",
+    icon: Scale,
+  },
+] as const;
+
+const METRICS = [
+  { value: 15, suffix: "", label: "Privacy Laws Indexed" },
+  { value: 22, suffix: "", label: "Notice Languages" },
+  { value: 6, suffix: "", label: "ADR Statutory Checks" },
+  { value: 7, suffix: " Days", label: "CoreIntegra Sprint SLA" },
+] as const;
+
+const WORKFLOW_STEPS = [
+  {
+    number: "01",
+    title: "Choose Jurisdiction",
+    summary: "Enter a public domain and select the governing privacy statute.",
+  },
+  {
+    number: "02",
+    title: "Inspect Live Signals",
+    summary: "Audit transport headers, pre-consent scripts, and disclosure gaps.",
+  },
+  {
+    number: "03",
+    title: "Remediate & Export",
+    summary: "Download PDF reports, hardening configs, and statutory templates.",
+  },
+] as const;
 
 function getRecentScanTimestamps(now: number): number[] {
   if (typeof window === "undefined") return [];
@@ -103,10 +159,8 @@ export const Route = createFileRoute("/")({
 type Phase = "idle" | "scanning" | "result";
 
 function Index() {
+  const navigate = useNavigate();
   const { user, recordUserConsent } = useAuth();
-  const [activeTab, setActiveTab] = useState<
-    "scanner" | "atlas" | "politech" | "pricing" | "about"
-  >("scanner");
   const [input, setInput] = useState("");
   const [selectedFramework, setSelectedFramework] = useState<string>("ind-dpdp");
   const [phase, setPhase] = useState<Phase>("idle");
@@ -132,9 +186,6 @@ function Index() {
   const [certLookupResult, setCertLookupResult] = useState<AuditScanRecord | null>(null);
   const [certLookupError, setCertLookupError] = useState<string | null>(null);
 
-  // Mobile accordion state for hero subheadline
-  const [heroExpanded, setHeroExpanded] = useState(false);
-
   // Legal Modal State
   const [legalModalOpen, setLegalModalOpen] = useState(false);
   const [legalModalTitle, setLegalModalTitle] = useState("");
@@ -144,40 +195,20 @@ function Index() {
   const resultRef = useRef<HTMLDivElement>(null);
   const runAudit = useServerFn(auditCompliance);
 
+  // Preserve legacy #hash links by routing them cleanly to dedicated pages
   useEffect(() => {
-    const handleHashChange = () => {
-      const hash = window.location.hash.replace("#", "") as
-        "scanner" | "atlas" | "politech" | "pricing" | "about";
-      if (["scanner", "atlas", "politech", "pricing", "about"].includes(hash)) {
-        setActiveTab(hash);
+    if (typeof window === "undefined") return;
+    const redirectLegacyHash = () => {
+      const hash = window.location.hash.replace("#", "").toLowerCase();
+      const target = LEGACY_HASH_ROUTES[hash];
+      if (target) {
+        navigate({ to: target, replace: true });
       }
     };
-    const handleCustomTabChange = (e: Event) => {
-      const custom = e as CustomEvent<"scanner" | "atlas" | "politech" | "pricing" | "about">;
-      if (
-        custom.detail &&
-        ["scanner", "atlas", "politech", "pricing", "about"].includes(custom.detail)
-      ) {
-        setActiveTab(custom.detail);
-      }
-    };
-    handleHashChange();
-    window.addEventListener("hashchange", handleHashChange);
-    window.addEventListener("asji:tab-change", handleCustomTabChange);
-    return () => {
-      window.removeEventListener("hashchange", handleHashChange);
-      window.removeEventListener("asji:tab-change", handleCustomTabChange);
-    };
-  }, []);
-
-  const handleTabSwitch = (id: "scanner" | "atlas" | "politech" | "pricing" | "about") => {
-    setActiveTab(id);
-    if (typeof window !== "undefined") {
-      window.location.hash = `#${id}`;
-      window.dispatchEvent(new CustomEvent("asji:tab-change", { detail: id }));
-      window.scrollTo({ top: 0, behavior: "smooth" });
-    }
-  };
+    redirectLegacyHash();
+    window.addEventListener("hashchange", redirectLegacyHash);
+    return () => window.removeEventListener("hashchange", redirectLegacyHash);
+  }, [navigate]);
 
   const handleDownloadReportPdf = async () => {
     const paperElement = document.getElementById("asji-letterhead-report-paper");
@@ -193,7 +224,7 @@ function Index() {
       );
       if (success) {
         toast.success("Audit Report Downloaded", {
-          description: `Official ASJi compliance certificate saved for ${report?.target || scanned}`,
+          description: `Technical compliance report saved for ${report?.target || scanned}`,
         });
       }
     } catch (e) {
@@ -301,8 +332,7 @@ function Index() {
   }, [cooldownRemaining]);
 
   const trimmed = sanitizeAuditInput(input);
-  const detected = trimmed.length >= 3 ? detectInput(trimmed) : null;
-  const liveCheck = trimmed.length >= 3 ? validateAuditInput(trimmed) : null;
+  void (trimmed.length >= 3 ? detectInput(trimmed) : null);
 
   const startScan = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -317,14 +347,14 @@ function Index() {
       );
       setCooldownRemaining(waitSeconds);
       setError(
-        `Institutional rate-limit guard active (max ${SCAN_RATE_LIMIT_MAX} telemetry scans per minute). Please wait ${waitSeconds}s before initiating the next inspection.`,
+        `Rate limit active (max ${SCAN_RATE_LIMIT_MAX} scans per minute). Please wait ${waitSeconds}s.`,
       );
       return;
     }
 
     if (!agreed) {
       setError(
-        "Authorization required: confirm inspection authority and review the Itemized Data Processing Notice below.",
+        "Authorization required: confirm inspection authority and review the Data Processing Notice.",
       );
       return;
     }
@@ -406,543 +436,448 @@ function Index() {
     try {
       const found = await lookupAuditScanByRefId(cleaned);
       if (!found) {
-        setCertLookupError(`No archived live audit record found for ${cleaned}.`);
+        setCertLookupError(`No archived audit record found for ${cleaned}.`);
       } else {
         setCertLookupResult(found);
       }
     } catch {
-      setCertLookupError("Certificate registry lookup unavailable. Please retry.");
+      setCertLookupError("Certificate lookup unavailable. Please retry.");
     } finally {
       setCertLookupLoading(false);
     }
   };
 
   return (
-    <div className="min-h-screen bg-[#0D0E11] text-[#FAF8F5] flex flex-col overflow-x-hidden selection:bg-[#C9A227]/30 selection:text-[#FAF8F5]">
-      {/* Top Navigation */}
-      <TopNavbar
-        activeTab={activeTab}
-        setActiveTab={handleTabSwitch}
-        onOpenUnlockModal={() => handleOpenUnlockModal("full-bundle")}
-      />
+    <div className="min-h-[calc(100vh-3rem)] bg-transparent text-[#FAF8F5] flex flex-col selection:bg-[#C59B27]/30 selection:text-[#FAF8F5]">
+      <main className="flex-1 w-full max-w-[1440px] mx-auto px-4 sm:px-6 lg:px-10 pt-6 sm:pt-8 pb-24 md:pb-12 space-y-14 sm:space-y-18">
+        {/* Focused Executive Hero & Live Scanner */}
+        <HeroEntrance>
+          <section className="glass-surface relative flex flex-col items-center justify-center text-center py-9 sm:py-13 px-4 sm:px-8 overflow-hidden shadow-2xl">
+            <div
+              aria-hidden="true"
+              className="pointer-events-none absolute inset-x-0 top-0 h-px bg-gradient-to-r from-transparent via-white/25 to-transparent"
+            />
+            <div className="relative z-10 w-full flex flex-col items-center">
+              <p className="font-mono text-[11px] font-medium tracking-[0.18em] text-[#C59B27] mb-3">
+                IN · EU · UK · US · AE · 15 Privacy Frameworks
+              </p>
 
-      {/* Main Content Area with Smooth Spring Page Morphing */}
-      <main className="flex-1 w-full">
-        <AnimatePresence mode="wait" initial={false}>
-          {activeTab === "atlas" && (
-            <motion.div
-              key="atlas"
-              initial={{ opacity: 0, y: 10 }}
-              animate={{ opacity: 1, y: 0 }}
-              exit={{ opacity: 0, y: -8 }}
-              transition={{ duration: 0.28, ease: [0.16, 1, 0.3, 1] }}
-              className="w-full max-w-[1440px] mx-auto px-4 sm:px-6 lg:px-12"
-            >
-              <WorldLawsAtlas
-                selectedFramework={selectedFramework}
-                onSelectFramework={(fw) => {
-                  setSelectedFramework(fw);
-                  handleTabSwitch("scanner");
-                }}
-              />
-            </motion.div>
-          )}
+              <h1 className="font-display font-bold tracking-tight text-[#FAF8F5] max-w-4xl mx-auto">
+                Privacy Compliance, Audited.
+              </h1>
 
-          {activeTab === "politech" && (
-            <motion.div
-              key="politech"
-              initial={{ opacity: 0, y: 10 }}
-              animate={{ opacity: 1, y: 0 }}
-              exit={{ opacity: 0, y: -8 }}
-              transition={{ duration: 0.28, ease: [0.16, 1, 0.3, 1] }}
-            >
-              <PoliTechPage
-                onOpenUnlockModal={handleOpenUnlockModal}
-                isUnlocked={isLegalUnlocked}
-              />
-            </motion.div>
-          )}
+              <p className="mt-4 max-w-xl mx-auto font-sans text-sm sm:text-base text-zinc-300 leading-relaxed">
+                Inspect any public domain for third-party tracking scripts, transport security
+                headers, and statutory disclosure gaps in seconds.
+              </p>
 
-          {activeTab === "pricing" && (
-            <motion.div
-              key="pricing"
-              initial={{ opacity: 0, y: 10 }}
-              animate={{ opacity: 1, y: 0 }}
-              exit={{ opacity: 0, y: -8 }}
-              transition={{ duration: 0.28, ease: [0.16, 1, 0.3, 1] }}
-            >
-              <PricingPage
-                onOpenUnlockModal={handleOpenUnlockModal}
-                setActiveTab={handleTabSwitch}
-              />
-            </motion.div>
-          )}
+              {/* Scanner Bar */}
+              <div className="mt-8 w-full max-w-3xl mx-auto space-y-4">
+                <form onSubmit={startScan} className="space-y-3.5">
+                  <div className="glass-inset flex flex-col lg:flex-row items-stretch lg:items-center gap-2.5 p-2 shadow-2xl transition-all duration-200 focus-within:border-[#C59B27]/80">
+                    <div className="flex flex-col sm:flex-row lg:flex-1 items-stretch sm:items-center gap-2 min-w-0">
+                      <div className="flex items-center gap-2 pl-2.5 pr-2 sm:border-r border-[#C59B27]/20 shrink-0">
+                        <Globe className="h-4 w-4 text-[#C59B27] shrink-0" />
+                        <select
+                          aria-label="Select governing privacy jurisdiction"
+                          value={selectedFramework}
+                          onChange={(e) => setSelectedFramework(e.target.value)}
+                          className="w-full sm:w-auto max-w-[220px] bg-transparent font-mono text-xs font-semibold text-[#FAF8F5] outline-none cursor-pointer py-2"
+                        >
+                          {STATUTORY_FRAMEWORKS.map((fw) => (
+                            <option
+                              key={fw.id}
+                              value={fw.id}
+                              className="bg-[#10141E] text-[#FAF8F5]"
+                            >
+                              {fw.country} ({fw.id.toUpperCase()})
+                            </option>
+                          ))}
+                        </select>
+                      </div>
 
-          {activeTab === "about" && (
-            <motion.div
-              key="about"
-              initial={{ opacity: 0, y: 10 }}
-              animate={{ opacity: 1, y: 0 }}
-              exit={{ opacity: 0, y: -8 }}
-              transition={{ duration: 0.28, ease: [0.16, 1, 0.3, 1] }}
-            >
-              <AboutPage />
-            </motion.div>
-          )}
-
-          {activeTab === "scanner" && (
-            <motion.div
-              key="scanner"
-              initial={{ opacity: 0, y: 10 }}
-              animate={{ opacity: 1, y: 0 }}
-              exit={{ opacity: 0, y: -8 }}
-              transition={{ duration: 0.28, ease: [0.16, 1, 0.3, 1] }}
-              className="w-full max-w-[1440px] mx-auto px-4 sm:px-6 lg:px-12 pt-8 sm:pt-10 pb-0 space-y-16"
-            >
-              {/* Full-Bleed Architectural Hero Stage with Interactive Orbital Radar */}
-              <section
-                onMouseMove={(e) => {
-                  const rect = e.currentTarget.getBoundingClientRect();
-                  const nx = (e.clientX - rect.left) / rect.width - 0.5;
-                  const ny = (e.clientY - rect.top) / rect.height - 0.5;
-                  e.currentTarget.style.setProperty("--radar-x", `${(nx * 24).toFixed(1)}px`);
-                  e.currentTarget.style.setProperty("--radar-y", `${(ny * 18).toFixed(1)}px`);
-                }}
-                onMouseLeave={(e) => {
-                  e.currentTarget.style.setProperty("--radar-x", "0px");
-                  e.currentTarget.style.setProperty("--radar-y", "0px");
-                }}
-                className="relative min-h-[82vh] flex flex-col items-center justify-center text-center py-12 px-4 rounded-3xl border border-[#262932] bg-[#15171C] overflow-hidden shadow-2xl"
-              >
-                {/* Architectural Blueprint Grid Background */}
-                <div
-                  className="absolute inset-0 opacity-[0.03] pointer-events-none"
-                  style={{
-                    backgroundImage:
-                      "linear-gradient(to right, #C9A227 1px, transparent 1px), linear-gradient(to bottom, #C9A227 1px, transparent 1px)",
-                    backgroundSize: "40px 40px",
-                  }}
-                />
-
-                {/* Interactive SVG Orbital Compliance Radar Behind Hero Scanner */}
-                <HeroOrbitalRadar />
-
-                <div className="relative z-10 w-full flex flex-col items-center">
-                  {/* Interactive 3D Sovereign Telemetry Globe & Bespoke A1 Brand Emblem */}
-                  <SovereignTelemetryGlobe />
-
-                  <div className="inline-flex items-center gap-2 rounded-full border border-[#C9A227]/40 bg-[#C9A227]/10 px-4 py-1.5 text-xs font-mono font-bold text-[#C9A227] mb-4">
-                    <span>[IN] [EU] [UK] [US] [AE] 15 SOVEREIGN STATUTES INDEXED</span>
-                  </div>
-
-                  <h1 className="font-display text-4xl sm:text-6xl lg:text-7xl font-bold tracking-tight text-[#FAF8F5] max-w-5xl mx-auto">
-                    Statute-Locked Compliance &amp; Remediation Workbench
-                  </h1>
-
-                  {/* Mobile Compact Subheadline with Smooth Spring Accordion */}
-                  <div className="mt-4 max-w-3xl mx-auto font-sans text-sm sm:text-base text-muted-foreground leading-relaxed">
-                    <p className="line-clamp-2 md:line-clamp-none">
-                      Inspect public transport security headers, pre-consent tracking scripts, and
-                      statutory exposure across 15 sovereign privacy mandates with deterministic
-                      evidence mapping.
-                    </p>
-                    <div className="md:hidden mt-2">
-                      <button
-                        type="button"
-                        onClick={() => setHeroExpanded(!heroExpanded)}
-                        className="inline-flex items-center gap-1 font-mono text-xs text-[#C9A227] underline cursor-pointer"
-                      >
-                        <span>
-                          {heroExpanded ? "Hide Statutory Scope ▴" : "Read Statutory Scope ▾"}
-                        </span>
-                      </button>
-                      <AnimatePresence initial={false}>
-                        {heroExpanded && (
-                          <motion.div
-                            initial={{ opacity: 0, height: 0 }}
-                            animate={{ opacity: 1, height: "auto" }}
-                            exit={{ opacity: 0, height: 0 }}
-                            transition={{ duration: 0.28, ease: [0.16, 1, 0.3, 1] }}
-                            className="overflow-hidden"
-                          >
-                            <p className="mt-2 text-xs text-muted-foreground font-sans leading-relaxed text-left bg-[#0D0E11] p-3 rounded-lg border border-[#262932]">
-                              ASJi One inspects live public HTTP headers, TLS metadata, and script
-                              tags via hardened proxy routes—flagging GTM, GA4, Meta pixels, and
-                              missing CSP/HSTS directives transiently with zero retention.
-                            </p>
-                          </motion.div>
-                        )}
-                      </AnimatePresence>
+                      <input
+                        type="text"
+                        value={input}
+                        onChange={(e) => setInput(e.target.value)}
+                        placeholder="Enter public domain (e.g., example.com)"
+                        aria-label="Target domain URL"
+                        className="w-full min-w-0 flex-1 bg-transparent px-3 py-2.5 font-mono text-base sm:text-sm text-[#FAF8F5] placeholder:text-zinc-500 outline-none"
+                      />
                     </div>
+
+                    <button
+                      type="submit"
+                      disabled={phase === "scanning" || cooldownRemaining > 0}
+                      className="btn-gold w-full lg:w-auto min-h-[44px] rounded-lg px-6 py-2.5 font-sans text-sm font-semibold cursor-pointer disabled:opacity-60 disabled:cursor-not-allowed flex items-center justify-center gap-2 shrink-0 whitespace-nowrap"
+                    >
+                      {phase === "scanning" ? (
+                        <>
+                          <Loader2 className="h-4 w-4 animate-spin" />
+                          <span>Scanning...</span>
+                        </>
+                      ) : cooldownRemaining > 0 ? (
+                        <>
+                          <Lock className="h-4 w-4" />
+                          <span>Wait ({cooldownRemaining}s)</span>
+                        </>
+                      ) : (
+                        <>
+                          <span>Run Audit</span>
+                          <ArrowRight className="h-4 w-4" />
+                        </>
+                      )}
+                    </button>
                   </div>
 
-                  {/* Domain Input & Scan Console */}
-                  <div className="mt-10 w-full max-w-3xl mx-auto space-y-5">
-                    <form onSubmit={startScan} className="space-y-4">
-                      <div className="relative flex flex-col lg:flex-row items-stretch lg:items-center gap-2.5 rounded-xl border border-[#262932] bg-[#0D0E11] p-2.5 shadow-2xl">
-                        <div className="flex flex-col sm:flex-row lg:flex-1 items-stretch sm:items-center gap-2 min-w-0">
-                          <div className="flex items-center gap-2 pl-2.5 pr-2 sm:border-r border-[#262932] shrink-0">
-                            <Globe className="h-4 w-4 sm:h-5 sm:w-5 text-[#C9A227] shrink-0" />
-                            <select
-                              aria-label="Select governing privacy jurisdiction"
-                              value={selectedFramework}
-                              onChange={(e) => setSelectedFramework(e.target.value)}
-                              className="w-full sm:w-auto max-w-[230px] bg-transparent font-mono text-xs font-bold text-[#FAF8F5] outline-none cursor-pointer py-2"
-                            >
-                              {STATUTORY_FRAMEWORKS.map((fw) => (
-                                <option
-                                  key={fw.id}
-                                  value={fw.id}
-                                  className="bg-[#15171C] text-[#FAF8F5]"
-                                >
-                                  {fw.country} ({fw.id.toUpperCase()})
-                                </option>
-                              ))}
-                            </select>
-                          </div>
-
-                          <input
-                            type="text"
-                            value={input}
-                            onChange={(e) => setInput(e.target.value)}
-                            placeholder="Enter public domain (e.g., example.com)"
-                            aria-label="Target domain URL"
-                            className="w-full min-w-0 flex-1 bg-transparent px-3 py-2.5 font-mono text-sm text-[#FAF8F5] placeholder:text-muted-foreground outline-none"
-                          />
-                        </div>
-
-                        <button
-                          type="submit"
-                          disabled={phase === "scanning" || cooldownRemaining > 0}
-                          className="btn-gold w-full lg:w-auto rounded-lg px-5 py-3 font-mono text-xs font-bold uppercase tracking-wider cursor-pointer disabled:opacity-60 disabled:cursor-not-allowed flex items-center justify-center gap-2 shrink-0 whitespace-nowrap shadow-2xl"
-                        >
-                          {phase === "scanning" ? (
-                            <>
-                              <Loader2 className="h-4 w-4 animate-spin" />
-                              <span>Running Live Audit...</span>
-                            </>
-                          ) : cooldownRemaining > 0 ? (
-                            <>
-                              <Lock className="h-4 w-4" />
-                              <span>Cooldown ({cooldownRemaining}s)</span>
-                            </>
-                          ) : (
-                            <>
-                              <span>Run Live Audit</span>
-                              <ArrowRight className="h-4 w-4" />
-                            </>
-                          )}
-                        </button>
-                      </div>
-
-                      {/* DPDP Section 5 Unchecked Authorization Gate & PoliTech Mode Switch */}
-                      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 rounded-lg border border-[#262932] bg-[#0D0E11]/85 px-3.5 py-2.5 text-left">
-                        <div className="flex items-start gap-2.5">
-                          <input
-                            id="dpdp-scan-authorization"
-                            type="checkbox"
-                            checked={agreed}
-                            onChange={(e) => {
-                              setAgreed(e.target.checked);
-                              if (
-                                e.target.checked &&
-                                error?.toLowerCase().includes("authorization")
-                              ) {
-                                setError(null);
-                              }
-                            }}
-                            className="mt-0.5 h-4 w-4 shrink-0 rounded border border-[#C9A227]/60 bg-[#0D0E11] accent-[#C9A227] cursor-pointer"
-                          />
-                          <label
-                            htmlFor="dpdp-scan-authorization"
-                            className="font-sans text-xs text-zinc-300 leading-relaxed cursor-pointer select-none"
-                          >
-                            I confirm authorization to inspect publicly observable signals of this
-                            domain and agree to the{" "}
-                            <button
-                              type="button"
-                              onClick={(e) => {
-                                e.preventDefault();
-                                setLegalModalTitle(ITEMIZED_DATA_PROCESSING_NOTICE_TITLE);
-                                setLegalModalContent(ITEMIZED_DATA_PROCESSING_NOTICE_CONTENT);
-                                setLegalModalOpen(true);
-                              }}
-                              className="font-mono font-semibold text-[#C9A227] underline underline-offset-2 hover:text-[#DFB842] cursor-pointer"
-                            >
-                              [Itemized Data Processing Notice]
-                            </button>
-                            .
-                          </label>
-                        </div>
-
-                        <label
-                          htmlFor="politech-mode-toggle"
-                          className="inline-flex items-center gap-2 rounded-md border border-[#262932] bg-[#15171C] px-2.5 py-1.5 font-mono text-[11px] font-semibold text-[#C9A227] shrink-0 cursor-pointer select-none hover:border-[#C9A227]/50"
-                        >
-                          <input
-                            id="politech-mode-toggle"
-                            type="checkbox"
-                            checked={politechMode}
-                            onChange={(e) => setPolitechMode(e.target.checked)}
-                            className="h-3.5 w-3.5 accent-[#C9A227] cursor-pointer"
-                          />
-                          <span>PoliTech Mode</span>
-                        </label>
-                      </div>
-
-                      {error && (
-                        <div className="flex items-center gap-2 text-xs font-mono text-[#EF4444] bg-[#EF4444]/10 border border-[#EF4444]/30 p-3 rounded-lg text-left">
-                          <AlertCircle className="h-4 w-4 shrink-0" />
-                          <span>{error}</span>
-                        </div>
-                      )}
-
-                      <div className="flex flex-wrap items-center justify-center gap-3.5 text-[11px] font-mono text-muted-foreground pt-1">
-                        <span className="inline-flex items-center gap-1.5 text-[#10B981]">
-                          <ShieldCheck className="h-3.5 w-3.5" /> 100% Live Deterministic Telemetry
-                        </span>
-                        <span>·</span>
-                        <span>Rate-Limited (6/min)</span>
-                        <span>·</span>
+                  {/* Compact Authorization & PoliTech Toggle */}
+                  <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 px-1 text-left">
+                    <div className="flex items-start gap-2.5">
+                      <input
+                        id="dpdp-scan-authorization"
+                        type="checkbox"
+                        checked={agreed}
+                        onChange={(e) => {
+                          setAgreed(e.target.checked);
+                          if (e.target.checked && error?.toLowerCase().includes("authorization")) {
+                            setError(null);
+                          }
+                        }}
+                        className="mt-0.5 h-4 w-4 shrink-0 rounded border border-[#C9A227]/60 bg-[#0D0E11] accent-[#C9A227] cursor-pointer"
+                      />
+                      <label
+                        htmlFor="dpdp-scan-authorization"
+                        className="font-sans text-xs text-zinc-400 leading-relaxed cursor-pointer select-none"
+                      >
+                        I confirm authorization to inspect this public domain under the{" "}
                         <button
                           type="button"
-                          onClick={() => setShowCertLookup((v) => !v)}
-                          className="inline-flex items-center gap-1 text-[#C9A227] hover:underline cursor-pointer"
+                          onClick={(e) => {
+                            e.preventDefault();
+                            setLegalModalTitle(ITEMIZED_DATA_PROCESSING_NOTICE_TITLE);
+                            setLegalModalContent(ITEMIZED_DATA_PROCESSING_NOTICE_CONTENT);
+                            setLegalModalOpen(true);
+                          }}
+                          className="text-[#C9A227] underline underline-offset-2 hover:text-[#DFB842] cursor-pointer"
                         >
-                          <Award className="h-3.5 w-3.5" />
-                          <span>
-                            {showCertLookup ? "Hide Certificate Lookup" : "Verify Certificate ID"}
-                          </span>
+                          Data Processing Notice
                         </button>
-                        <span>·</span>
-                        <span>ASJi Web and Legal Solution, Jaipur</span>
-                      </div>
-                    </form>
+                        .
+                      </label>
+                    </div>
 
-                    {showCertLookup && (
-                      <div className="rounded-xl border border-[#262932] bg-[#0D0E11] p-4 text-left space-y-3">
-                        <form
-                          onSubmit={handleCertLookup}
-                          className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2"
-                        >
-                          <input
-                            type="text"
-                            value={certLookupInput}
-                            onChange={(e) => setCertLookupInput(e.target.value)}
-                            placeholder="Enter Certificate Ref ID (e.g., ASJI-2026-A1B2C3)"
-                            className="flex-1 rounded-md border border-[#262932] bg-[#15171C] px-3 py-2 font-mono text-xs text-[#FAF8F5] placeholder:text-zinc-500 focus:border-[#C9A227] outline-none uppercase"
-                          />
-                          <button
-                            type="submit"
-                            disabled={certLookupLoading}
-                            className="rounded-md border border-[#C9A227]/60 bg-[#15171C] px-4 py-2 font-mono text-xs font-bold text-[#C9A227] hover:bg-[#C9A227]/10 cursor-pointer disabled:opacity-50"
-                          >
-                            {certLookupLoading ? "Verifying..." : "Verify Certificate"}
-                          </button>
-                        </form>
-                        {certLookupError && (
-                          <p className="font-mono text-xs text-[#EF4444]">{certLookupError}</p>
-                        )}
-                        {certLookupResult && (
-                          <div className="rounded-lg border border-[#10B981]/40 bg-[#15171C] p-3.5 font-mono text-xs space-y-1.5">
-                            <div className="flex flex-wrap items-center justify-between gap-2">
-                              <span className="font-bold text-[#FAF8F5]">
-                                {certLookupResult.audit_ref_id} · {certLookupResult.domain}
-                              </span>
-                              <span className="rounded border border-[#10B981]/40 bg-[#10B981]/10 px-2 py-0.5 text-[10px] font-bold text-[#10B981]">
-                                {certLookupResult.compliance_score}/100 ({certLookupResult.verdict})
-                              </span>
-                            </div>
-                            <p className="text-[11px] text-zinc-400">
-                              Framework: {certLookupResult.framework.toUpperCase()} · Findings:{" "}
-                              {certLookupResult.findings?.length || 0} · Verified Timestamp:{" "}
-                              {certLookupResult.created_at}
-                            </p>
-                          </div>
-                        )}
+                    <label
+                      htmlFor="politech-mode-toggle"
+                      className="inline-flex items-center gap-2 text-xs font-sans font-medium text-zinc-300 shrink-0 cursor-pointer select-none hover:text-[#DFB842]"
+                    >
+                      <input
+                        id="politech-mode-toggle"
+                        type="checkbox"
+                        checked={politechMode}
+                        onChange={(e) => setPolitechMode(e.target.checked)}
+                        className="h-3.5 w-3.5 accent-[#C9A227] cursor-pointer"
+                      />
+                      <span>PoliTech Mode</span>
+                    </label>
+                  </div>
+
+                  {error && (
+                    <div className="flex items-center gap-2 text-xs font-sans text-[#EF4444] bg-[#EF4444]/10 border border-[#EF4444]/30 p-3 rounded-lg text-left">
+                      <AlertCircle className="h-4 w-4 shrink-0" />
+                      <span>{error}</span>
+                    </div>
+                  )}
+
+                  <div className="flex flex-wrap items-center justify-center gap-3 text-xs text-zinc-400 pt-1">
+                    <button
+                      type="button"
+                      onClick={() => setShowCertLookup((v) => !v)}
+                      className="inline-flex items-center gap-1.5 text-[#C9A227] hover:text-[#DFB842] cursor-pointer transition-colors"
+                    >
+                      <Award className="h-3.5 w-3.5" />
+                      <span>
+                        {showCertLookup ? "Hide Certificate Lookup" : "Verify Certificate ID"}
+                      </span>
+                    </button>
+                    <span aria-hidden="true" className="text-zinc-600">
+                      ·
+                    </span>
+                    <span>Zero-retention inspection</span>
+                    <span aria-hidden="true" className="text-zinc-600">
+                      ·
+                    </span>
+                    <span>6 scans / min</span>
+                  </div>
+                </form>
+
+                {showCertLookup && (
+                  <div className="glass-inset rounded-xl p-4 text-left space-y-3">
+                    <form
+                      onSubmit={handleCertLookup}
+                      className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2"
+                    >
+                      <input
+                        type="text"
+                        value={certLookupInput}
+                        onChange={(e) => setCertLookupInput(e.target.value)}
+                        placeholder="Enter Certificate Ref ID (e.g., ASJI-2026-A1B2C3)"
+                        className="flex-1 rounded-md border border-[#C59B27]/25 bg-[#0A0E17]/70 px-3 py-2 font-mono text-xs text-[#FAF8F5] placeholder:text-zinc-500 focus:border-[#C9A227] outline-none uppercase"
+                      />
+                      <button
+                        type="submit"
+                        disabled={certLookupLoading}
+                        className="min-h-[40px] rounded-md border border-[#C9A227]/60 bg-[#0A0E17]/75 px-4 py-2 font-sans text-xs font-semibold text-[#C9A227] hover:bg-[#C9A227]/10 cursor-pointer disabled:opacity-50"
+                      >
+                        {certLookupLoading ? "Verifying..." : "Verify"}
+                      </button>
+                    </form>
+                    {certLookupError && <p className="text-xs text-[#EF4444]">{certLookupError}</p>}
+                    {certLookupResult && (
+                      <div className="rounded-lg border border-[#10B981]/40 bg-[#0A0E17]/80 p-3.5 text-xs space-y-1">
+                        <div className="flex flex-wrap items-center justify-between gap-2">
+                          <span className="font-mono font-bold text-[#FAF8F5]">
+                            {certLookupResult.audit_ref_id} · {certLookupResult.domain}
+                          </span>
+                          <span className="font-mono font-semibold text-[#10B981]">
+                            {certLookupResult.compliance_score}/100 ({certLookupResult.verdict})
+                          </span>
+                        </div>
+                        <p className="text-zinc-400">
+                          Framework: {certLookupResult.framework.toUpperCase()} · Findings:{" "}
+                          {certLookupResult.findings?.length || 0}
+                        </p>
                       </div>
                     )}
-
-                    {/* Live Rolling Statutory Coverage Ticker Strip */}
-                    <StatutoryTicker
-                      selectedFramework={selectedFramework}
-                      onSelectFramework={(fw) => setSelectedFramework(fw)}
-                      onOpenPoliTech={() => handleTabSwitch("politech")}
-                    />
                   </div>
+                )}
+              </div>
+            </div>
+          </section>
+        </HeroEntrance>
+
+        {/* Active Scan Loader */}
+        {phase === "scanning" && (
+          <div ref={scanRef} className="py-10">
+            <ScanLoader progress={progress} url={scanned || input} />
+          </div>
+        )}
+
+        {/* Active Scan Results */}
+        {phase === "result" && report && (
+          <div ref={resultRef} className="space-y-12 animate-in fade-in duration-500">
+            <div className="glass-surface p-6 sm:p-8 lg:p-10 flex flex-col lg:flex-row items-center justify-between gap-6 lg:gap-8">
+              <div className="space-y-2.5 text-center lg:text-left min-w-0">
+                <div className="inline-flex items-center gap-2 text-xs font-mono font-semibold text-[#C9A227]">
+                  <ShieldCheck className="h-4 w-4 shrink-0" />
+                  <span>Technical Assessment Report</span>
+                </div>
+                <h2 className="font-display text-2xl sm:text-3xl lg:text-4xl font-bold text-[#FAF8F5] break-words [text-wrap:balance]">
+                  Target: <span className="text-[#C9A227]">{report.target}</span>
+                </h2>
+                <p className="text-xs sm:text-sm font-mono text-zinc-400">
+                  Ref ID: <strong className="text-[#C9A227]">{report.auditRefId || "LIVE"}</strong>{" "}
+                  · Framework: <strong className="text-[#FAF8F5]">{report.frameworkName}</strong>
+                </p>
+              </div>
+
+              <div className="flex flex-wrap items-center justify-center gap-5 shrink-0">
+                <ScoreWheel score={report.score} />
+                <div className="space-y-2">
+                  <button
+                    type="button"
+                    onClick={handleDownloadReportPdf}
+                    disabled={isDownloadingPdf}
+                    className="btn-gold min-h-[42px] rounded-lg px-5 py-2.5 text-xs font-sans font-semibold cursor-pointer flex items-center gap-2"
+                  >
+                    {isDownloadingPdf ? (
+                      <Loader2 className="h-4 w-4 animate-spin" />
+                    ) : (
+                      <Download className="h-4 w-4" />
+                    )}
+                    <span>Download PDF Report</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={handlePurge}
+                    className="glass-inset w-full min-h-[40px] rounded-lg px-4 py-2 text-xs font-sans text-zinc-300 hover:text-[#FAF8F5] transition-colors cursor-pointer"
+                  >
+                    New Scan
+                  </button>
+                </div>
+              </div>
+            </div>
+
+            <ASJiLetterheadReport
+              report={report}
+              frameworkId={selectedFramework}
+              isPaid={isCodePatchesUnlocked || isLegalUnlocked}
+              onOpenUnlockModal={() => handleOpenUnlockModal("full-bundle")}
+            />
+
+            <div className="grid gap-8 lg:grid-cols-2">
+              <IntermediaryShieldCard report={report} />
+              <LocalizationScannerCard
+                report={report}
+                onOpenRemediationModal={() => handleOpenUnlockModal("full-bundle")}
+              />
+            </div>
+
+            <RemediationViewer
+              report={report}
+              isUnlocked={isCodePatchesUnlocked}
+              unlockedTier={unlockedTiers[0] || null}
+              onOpenUnlockModal={handleOpenUnlockModal}
+            />
+
+            <StatutoryLegalSolutionCard
+              report={report}
+              frameworkId={selectedFramework}
+              isUnlocked={isLegalUnlocked}
+              unlockedTier={unlockedTiers[0] || null}
+              onOpenUnlockModal={handleOpenUnlockModal}
+            />
+          </div>
+        )}
+
+        {/* Concise, Airy Home Showcase (Deep content lives on dedicated pages) */}
+        {!report && (
+          <div className="space-y-14 sm:space-y-18">
+            {/* Key Numbers Strip */}
+            <RevealSection>
+              <div className="grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-4">
+                {METRICS.map((m) => (
+                  <div key={m.label} className="glass-surface px-5 py-6 text-center">
+                    <div className="font-display text-3xl sm:text-4xl font-bold text-[#DFB842] tabular-nums">
+                      <AnimatedCounter value={m.value} suffix={m.suffix} />
+                    </div>
+                    <p className="mt-1.5 text-xs sm:text-sm font-sans text-zinc-300">{m.label}</p>
+                  </div>
+                ))}
+              </div>
+            </RevealSection>
+
+            {/* Explore Platform Pages */}
+            <RevealSection>
+              <section className="space-y-8">
+                <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
+                  <div className="space-y-2">
+                    <p className="font-mono text-xs font-medium tracking-[0.14em] text-[#C59B27]">
+                      Platform Suite
+                    </p>
+                    <h2 className="font-display font-bold text-[#FAF8F5]">
+                      Explore Dedicated Workspaces
+                    </h2>
+                  </div>
+                  <Link
+                    to="/pricing"
+                    className="inline-flex items-center gap-1.5 text-sm font-sans font-medium text-[#C59B27] hover:text-[#DFB842] transition-colors shrink-0"
+                  >
+                    <span>Compare Plans</span>
+                    <ArrowRight className="h-4 w-4" />
+                  </Link>
+                </div>
+
+                <StaggerGrid className="grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-4">
+                  {PLATFORM_MODULES.map((mod) => {
+                    const Icon = mod.icon;
+                    return (
+                      <StaggerItem key={mod.to}>
+                        <Link to={mod.to} className="block h-full group">
+                          <SpecularCard className="glass-surface h-full p-6 flex flex-col justify-between gap-6 transition-colors group-hover:border-[#C59B27]/55">
+                            <div className="space-y-4">
+                              <div className="flex items-center justify-between">
+                                <span className="flex h-10 w-10 items-center justify-center rounded-xl border border-[#C59B27]/35 bg-[#07090E]/80 text-[#DFB842]">
+                                  <Icon className="h-5 w-5" />
+                                </span>
+                                <span className="font-mono text-xs text-zinc-500">
+                                  {mod.kicker}
+                                </span>
+                              </div>
+                              <div className="space-y-1.5">
+                                <h3 className="font-display text-lg font-bold text-[#FAF8F5] group-hover:text-[#DFB842] transition-colors">
+                                  {mod.title}
+                                </h3>
+                                <p className="text-sm text-zinc-300 leading-relaxed">
+                                  {mod.summary}
+                                </p>
+                              </div>
+                            </div>
+                            <span className="inline-flex items-center gap-1.5 text-xs font-sans font-semibold text-[#C59B27]">
+                              <span>Open page</span>
+                              <ArrowRight className="h-3.5 w-3.5 transition-transform group-hover:translate-x-0.5" />
+                            </span>
+                          </SpecularCard>
+                        </Link>
+                      </StaggerItem>
+                    );
+                  })}
+                </StaggerGrid>
+              </section>
+            </RevealSection>
+
+            {/* Concise 3-Step Flow */}
+            <RevealSection>
+              <section className="glass-surface p-6 sm:p-10 space-y-8">
+                <div className="max-w-xl space-y-2">
+                  <p className="font-mono text-xs font-medium tracking-[0.14em] text-[#C59B27]">
+                    How It Works
+                  </p>
+                  <h2 className="font-display font-bold text-[#FAF8F5]">
+                    Three Steps to Audit Readiness
+                  </h2>
+                </div>
+
+                <div className="grid grid-cols-1 gap-6 md:grid-cols-3">
+                  {WORKFLOW_STEPS.map((step) => (
+                    <div
+                      key={step.number}
+                      className="space-y-2.5 border-t border-[#C59B27]/20 pt-5"
+                    >
+                      <span className="font-mono text-xs font-semibold text-[#C59B27]">
+                        {step.number}
+                      </span>
+                      <h3 className="font-display text-lg font-bold text-[#FAF8F5]">
+                        {step.title}
+                      </h3>
+                      <p className="text-sm text-zinc-300 leading-relaxed">{step.summary}</p>
+                    </div>
+                  ))}
                 </div>
               </section>
+            </RevealSection>
 
-              {/* SCANNING LOADER STATE */}
-              {phase === "scanning" && (
-                <div ref={scanRef} className="py-12">
-                  <ScanLoader progress={progress} url={scanned || input} />
+            {/* Quiet Closing CTA */}
+            <RevealSection>
+              <section className="glass-surface flex flex-col md:flex-row md:items-center justify-between gap-6 px-6 sm:px-8 py-8 sm:py-10">
+                <div className="space-y-1.5 max-w-xl">
+                  <h2 className="font-display font-bold text-[#FAF8F5]">
+                    Need compliance engineering support?
+                  </h2>
+                  <p className="text-sm text-zinc-300">
+                    Review transparent retainer options or reach our Jaipur desk directly.
+                  </p>
                 </div>
-              )}
-
-              {/* SCAN RESULTS & REMEDIATION WORKBENCH */}
-              {phase === "result" && report && (
-                <div ref={resultRef} className="space-y-12 animate-in fade-in duration-500">
-                  {/* Result Header & Score */}
-                  <div className="surface-panel rounded-2xl border border-[#262932] bg-[#15171C] p-6 sm:p-8 lg:p-10 flex flex-col lg:flex-row items-center justify-between gap-6 lg:gap-8">
-                    <div className="space-y-3 text-center lg:text-left min-w-0">
-                      <div className="inline-flex items-center gap-2 rounded-full border border-[#C9A227]/40 bg-[#C9A227]/10 px-3 py-1 text-xs font-mono font-bold text-[#C9A227]">
-                        <ShieldCheck className="h-4 w-4" /> VERIFIED TECHNICAL AUDIT REPORT
-                      </div>
-                      <h2 className="font-display text-2xl sm:text-3xl lg:text-4xl font-bold text-[#FAF8F5] break-words">
-                        Target: <span className="text-[#C9A227]">{report.target}</span>
-                      </h2>
-                      <p className="text-xs sm:text-sm font-mono text-muted-foreground">
-                        Ref ID:{" "}
-                        <strong className="text-[#C9A227]">{report.auditRefId || "LIVE"}</strong> ·{" "}
-                        Framework:{" "}
-                        <strong className="text-foreground">{report.frameworkName}</strong> ·{" "}
-                        {report.scannedAtUtc || new Date().toUTCString()}
-                      </p>
-                    </div>
-
-                    <div className="flex flex-wrap items-center justify-center gap-5 shrink-0">
-                      <ScoreWheel score={report.score} />
-                      <div className="space-y-2">
-                        <button
-                          type="button"
-                          onClick={handleDownloadReportPdf}
-                          disabled={isDownloadingPdf}
-                          className="btn-gold rounded-lg px-4 py-2.5 text-xs font-mono font-bold uppercase tracking-wider cursor-pointer flex items-center gap-2 shadow-xl"
-                        >
-                          {isDownloadingPdf ? (
-                            <Loader2 className="h-4 w-4 animate-spin" />
-                          ) : (
-                            <Download className="h-4 w-4" />
-                          )}
-                          <span>Download PDF Certificate</span>
-                        </button>
-                        <button
-                          type="button"
-                          onClick={handlePurge}
-                          className="w-full rounded-lg border border-[#262932] bg-[#0D0E11] px-4 py-2 text-xs font-mono text-muted-foreground hover:text-[#FAF8F5] transition-colors cursor-pointer"
-                        >
-                          New Scan
-                        </button>
-                      </div>
-                    </div>
-                  </div>
-
-                  {/* Executive Dark & Gold Compliance Audit Report & Certificate */}
-                  <ASJiLetterheadReport
-                    report={report}
-                    frameworkId={selectedFramework}
-                    isPaid={isCodePatchesUnlocked || isLegalUnlocked}
-                    onOpenUnlockModal={() => handleOpenUnlockModal("full-bundle")}
-                  />
-
-                  {/* Free Diagnostic Findings */}
-                  <div className="grid gap-8 lg:grid-cols-2">
-                    <IntermediaryShieldCard report={report} />
-                    <LocalizationScannerCard
-                      report={report}
-                      onOpenRemediationModal={() => handleOpenUnlockModal("full-bundle")}
-                    />
-                  </div>
-
-                  {/* Remediation Fixer Workbench (Code Patches) */}
-                  <RemediationViewer
-                    report={report}
-                    isUnlocked={isCodePatchesUnlocked}
-                    unlockedTier={unlockedTiers[0] || null}
-                    onOpenUnlockModal={handleOpenUnlockModal}
-                  />
-
-                  {/* Statutory Legal Solution Card */}
-                  <StatutoryLegalSolutionCard
-                    report={report}
-                    frameworkId={selectedFramework}
-                    isUnlocked={isLegalUnlocked}
-                    unlockedTier={unlockedTiers[0] || null}
-                    onOpenUnlockModal={handleOpenUnlockModal}
-                  />
+                <div className="grid grid-cols-1 gap-3 sm:flex sm:flex-wrap sm:items-center shrink-0">
+                  <Link
+                    to="/pricing"
+                    className="btn-gold inline-flex min-h-[44px] items-center justify-center gap-2 rounded-lg px-6 py-2.5 text-sm font-sans font-semibold"
+                  >
+                    <span>View Pricing</span>
+                    <ArrowRight className="h-4 w-4" />
+                  </Link>
+                  <Link
+                    to="/about"
+                    className="inline-flex min-h-[44px] items-center justify-center rounded-lg border border-[#C59B27]/28 bg-[#07090E]/80 px-6 py-2.5 text-sm font-sans font-medium text-[#FAF8F5] hover:border-[#C59B27]/60 transition-colors"
+                  >
+                    About the Firm
+                  </Link>
                 </div>
-              )}
-
-              {/* DEFAULT LANDING EXECUTIVES & ATLAS IF NO ACTIVE SCAN */}
-              {!report && (
-                <div className="space-y-16">
-                  <section className="rounded-2xl border border-[#262932] bg-[#15171C] p-8 sm:p-12">
-                    <div className="text-center max-w-3xl mx-auto space-y-3">
-                      <span className="text-xs font-mono font-semibold uppercase tracking-wider text-[#C9A227]">
-                        Statutory Audit Pipeline
-                      </span>
-                      <h2 className="font-display text-3xl font-bold text-[#FAF8F5]">
-                        How ASJi One Identifies Gaps &amp; Remediates Risk
-                      </h2>
-                      <p className="text-xs sm:text-sm text-muted-foreground font-sans leading-relaxed">
-                        Controlled, verifiable, and non-disruptive inspection across 15 sovereign
-                        global privacy mandates.
-                      </p>
-                    </div>
-
-                    <div className="mt-10 grid gap-6 grid-cols-1 md:grid-cols-2 lg:grid-cols-3">
-                      <SpecularCard className="rounded-xl border border-[#262932] bg-[#0D0E11] p-6 space-y-3">
-                        <div className="font-mono text-xs font-bold text-[#C9A227]">
-                          01. DOMAIN &amp; LAW
-                        </div>
-                        <h3 className="font-display text-lg font-bold text-[#FAF8F5]">
-                          Target &amp; Jurisdiction
-                        </h3>
-                        <p className="text-xs text-muted-foreground leading-relaxed">
-                          Enter your production domain and select from 15 sovereign privacy
-                          frameworks with verified maximum penalty ceilings.
-                        </p>
-                      </SpecularCard>
-
-                      <SpecularCard className="rounded-xl border border-[#262932] bg-[#0D0E11] p-6 space-y-3">
-                        <div className="font-mono text-xs font-bold text-[#C9A227]">
-                          02. FORENSIC AUDIT
-                        </div>
-                        <h3 className="font-display text-lg font-bold text-[#FAF8F5]">
-                          Direct Statutory Mapping
-                        </h3>
-                        <p className="text-xs text-muted-foreground leading-relaxed">
-                          Live telemetry inspection detects pre-consent tracking, missing HSTS/CSP
-                          headers, and unappointed grievance officers.
-                        </p>
-                      </SpecularCard>
-
-                      <SpecularCard className="rounded-xl border border-[#262932] bg-[#0D0E11] p-6 space-y-3 md:col-span-2 lg:col-span-1">
-                        <div className="font-mono text-xs font-bold text-[#C9A227]">
-                          03. REMEDIATION VAULT
-                        </div>
-                        <h3 className="font-display text-lg font-bold text-[#FAF8F5]">
-                          Code &amp; Legal Suite
-                        </h3>
-                        <p className="text-xs text-muted-foreground leading-relaxed">
-                          Deploy server configuration hardening alongside tailored statutory privacy
-                          notices and grievance officer charters.
-                        </p>
-                      </SpecularCard>
-                    </div>
-                  </section>
-
-                  <WorldLawsAtlas
-                    selectedFramework={selectedFramework}
-                    onSelectFramework={setSelectedFramework}
-                  />
-
-                  <SovereignLegalMatrix
-                    onOpenRemediationModal={() => handleOpenUnlockModal("gdpr-global")}
-                    isUnlocked={isLegalUnlocked}
-                    selectedFramework={selectedFramework}
-                  />
-                </div>
-              )}
-
-              <StatutoryGrievanceNotice />
-            </motion.div>
-          )}
-        </AnimatePresence>
+              </section>
+            </RevealSection>
+          </div>
+        )}
       </main>
 
-      {/* Footer */}
       <Footer
         onOpenLegalModal={(title, content) => {
           setLegalModalTitle(title);
@@ -951,7 +886,6 @@ function Index() {
         }}
       />
 
-      {/* Legal Modal Reader */}
       <LegalModal
         isOpen={legalModalOpen}
         onClose={() => setLegalModalOpen(false)}
@@ -959,7 +893,6 @@ function Index() {
         content={legalModalContent}
       />
 
-      {/* Remediation & Payment Unlock Modal */}
       <RemediationBillingModal
         isOpen={unlockOpen}
         onClose={() => setUnlockOpen(false)}

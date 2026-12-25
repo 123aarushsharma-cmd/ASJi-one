@@ -16,7 +16,24 @@ service cloud.firestore {
     }
 
     function isValidId(docId) {
-      return docId is string && docId.size() >= 1 && docId.size() <= 128 && !docId.matches('.*[/\\\\].*');
+      return docId is string
+        && docId.size() >= 1
+        && docId.size() <= 128
+        && docId.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isValidDomainId(docId) {
+      return docId is string
+        && docId.size() >= 3
+        && docId.size() <= 253
+        && docId.matches('^[a-z0-9](?:[a-z0-9\\-]{0,61}[a-z0-9])?(?:\\.[a-z0-9](?:[a-z0-9\\-]{0,61}[a-z0-9])?)+$');
+    }
+
+    function isValidEmailString(value) {
+      return value is string
+        && value.size() >= 5
+        && value.size() <= 254
+        && value.matches('^[^@\\s]+@[^@\\s]+\\.[^@\\s]+$');
     }
 
     function isWhitelistedAdminEmail() {
@@ -24,8 +41,7 @@ service cloud.firestore {
         && request.auth.token.email != null
         && (
           request.auth.token.email.lower() == '123.aarushsharma@gmail.com' ||
-          request.auth.token.email.lower() == 'hello@asjione.com' ||
-          request.auth.token.email.lower() == 'asji.online@gmail.com'
+          request.auth.token.email.lower() == 'hello@asjione.com'
         );
     }
 
@@ -38,19 +54,41 @@ service cloud.firestore {
       return utr is string && utr.matches('^[0-9]{12}$');
     }
 
-    // 1. Default Deny All
+    function isValidCanonicalTierPrice(tier, price) {
+      return (tier == 'patch-code' && price == '₹2,499/mo')
+        || (tier == 'dpdp-india' && price == '₹37,500')
+        || (tier == 'gdpr-global' && price == '₹45,000')
+        || (tier == 'full-bundle' && price == '₹59,999');
+    }
+
+    // 1. Default Deny All (Global Safety Net)
     match /{document=**} {
       allow read, write: if false;
     }
 
     // 2. Admins collection - Strictly verified master admins only
     match /admins/{adminId} {
-      allow read: if isSignedIn() && (request.auth.uid == adminId || isAdmin());
-      allow create, update: if isOwner(adminId)
+      allow get: if isSignedIn() && isValidId(adminId) && (request.auth.uid == adminId || isAdmin());
+      allow list: if isAdmin();
+      allow create: if isOwner(adminId)
+        && isValidId(adminId)
         && isWhitelistedAdminEmail()
+        && request.resource.data.keys().hasAll(['uid', 'email', 'role'])
         && request.resource.data.keys().hasOnly(['uid', 'email', 'role', 'createdAt', 'updatedAt'])
         && request.resource.data.uid == request.auth.uid
+        && request.resource.data.email is string
+        && request.resource.data.email.lower() == request.auth.token.email.lower()
         && request.resource.data.role == 'admin';
+      allow update: if isOwner(adminId)
+        && isValidId(adminId)
+        && isWhitelistedAdminEmail()
+        && request.resource.data.keys().hasOnly(['uid', 'email', 'role', 'createdAt', 'updatedAt'])
+        && request.resource.data.uid == resource.data.uid
+        && request.resource.data.uid == request.auth.uid
+        && request.resource.data.email is string
+        && request.resource.data.email.lower() == request.auth.token.email.lower()
+        && request.resource.data.role == 'admin'
+        && (!('createdAt' in resource.data) || request.resource.data.createdAt == resource.data.createdAt);
       allow delete: if false;
     }
 
@@ -58,83 +96,136 @@ service cloud.firestore {
     match /auditLogs/{logId} {
       allow create: if isAdmin()
         && isValidId(logId)
+        && request.resource.data.keys().hasAll(['adminUid', 'action', 'timestamp'])
         && request.resource.data.keys().hasOnly(['adminUid', 'action', 'timestamp', 'details'])
         && request.resource.data.adminUid == request.auth.uid
         && request.resource.data.action is string
         && request.resource.data.action.size() >= 1
         && request.resource.data.action.size() <= 120
-        && request.resource.data.timestamp == request.time;
-      allow read, update, delete: if false;
+        && request.resource.data.timestamp == request.time
+        && (!('details' in request.resource.data) || request.resource.data.details is map);
+      allow read: if isAdmin();
+      allow update, delete: if false;
     }
 
-    // 4. User Isolated Data & Vault (Strict schema & anti-privilege-escalation)
+    // 4. User Isolated Data & Vault (Strict schema, dual path+field ownership & anti-privilege-escalation)
     match /users/{userId} {
-      allow read, delete: if isOwner(userId);
-      allow create, update: if isOwner(userId)
+      allow get, delete: if isOwner(userId) && isValidId(userId) && (resource == null || resource.data.uid == request.auth.uid);
+      allow list: if isAdmin();
+      allow create: if isOwner(userId)
         && isValidId(userId)
+        && request.resource.data.keys().hasAll(['uid'])
         && request.resource.data.keys().hasOnly(['uid', 'email', 'displayName', 'photoURL', 'lastLogin', 'createdAt', 'role'])
         && request.resource.data.uid == request.auth.uid
         && (!('email' in request.resource.data) || request.resource.data.email == null || (request.resource.data.email is string && request.resource.data.email.size() <= 320))
         && (!('displayName' in request.resource.data) || request.resource.data.displayName == null || (request.resource.data.displayName is string && request.resource.data.displayName.size() <= 150))
         && (!('photoURL' in request.resource.data) || request.resource.data.photoURL == null || (request.resource.data.photoURL is string && request.resource.data.photoURL.size() <= 2048))
         && (!('role' in request.resource.data) || request.resource.data.role == 'user' || isWhitelistedAdminEmail());
+      allow update: if isOwner(userId)
+        && isValidId(userId)
+        && request.resource.data.keys().hasOnly(['uid', 'email', 'displayName', 'photoURL', 'lastLogin', 'createdAt', 'role'])
+        && request.resource.data.uid == resource.data.uid
+        && request.resource.data.uid == request.auth.uid
+        && (!('createdAt' in resource.data) || request.resource.data.createdAt == resource.data.createdAt)
+        && (
+          (!('role' in request.resource.data) && !('role' in resource.data))
+          || (request.resource.data.role == resource.data.role)
+          || isWhitelistedAdminEmail()
+        )
+        && (!('email' in request.resource.data) || request.resource.data.email == null || (request.resource.data.email is string && request.resource.data.email.size() <= 320))
+        && (!('displayName' in request.resource.data) || request.resource.data.displayName == null || (request.resource.data.displayName is string && request.resource.data.displayName.size() <= 150))
+        && (!('photoURL' in request.resource.data) || request.resource.data.photoURL == null || (request.resource.data.photoURL is string && request.resource.data.photoURL.size() <= 2048));
 
       match /audits/{auditId} {
-        allow read, delete: if isOwner(userId) && isValidId(auditId);
+        allow get, delete: if isOwner(userId) && isValidId(auditId) && (resource == null || resource.data.userId == request.auth.uid);
+        allow list: if isOwner(userId) && resource.data.userId == request.auth.uid;
         allow create, update: if isOwner(userId)
           && isValidId(auditId)
           && request.resource.data.keys().hasAll(['id', 'userId', 'domain', 'score'])
+          && request.resource.data.keys().hasOnly([
+            'id',
+            'userId',
+            'domain',
+            'score',
+            'verdict',
+            'criticalFindingsCount',
+            'statutoryExceptionsCount',
+            'reportSummary',
+            'createdAt',
+            'reportData',
+            'syncedAt'
+          ])
+          && request.resource.data.id == auditId
           && request.resource.data.userId == request.auth.uid
           && request.resource.data.domain is string
           && request.resource.data.domain.size() >= 1
           && request.resource.data.domain.size() <= 255
           && request.resource.data.score is number
           && request.resource.data.score >= 0
-          && request.resource.data.score <= 100;
+          && request.resource.data.score <= 100
+          && (!('verdict' in request.resource.data) || (request.resource.data.verdict is string && request.resource.data.verdict.size() <= 64))
+          && (!('reportSummary' in request.resource.data) || (request.resource.data.reportSummary is string && request.resource.data.reportSummary.size() <= 4000))
+          && (!('createdAt' in request.resource.data) || (request.resource.data.createdAt is string && request.resource.data.createdAt.size() <= 64))
+          && (request.method == 'create' || (request.resource.data.id == resource.data.id && request.resource.data.userId == resource.data.userId));
       }
 
       match /notices/{noticeId} {
-        allow read, delete: if isOwner(userId) && isValidId(noticeId);
+        allow get, delete: if isOwner(userId) && isValidId(noticeId) && (resource == null || resource.data.userId == request.auth.uid);
+        allow list: if isOwner(userId) && resource.data.userId == request.auth.uid;
         allow create, update: if isOwner(userId)
           && isValidId(noticeId)
           && request.resource.data.keys().hasAll(['id', 'userId', 'title', 'content'])
+          && request.resource.data.keys().hasOnly([
+            'id',
+            'userId',
+            'domain',
+            'lawId',
+            'title',
+            'content',
+            'createdAt',
+            'updatedAt'
+          ])
+          && request.resource.data.id == noticeId
           && request.resource.data.userId == request.auth.uid
+          && (!('domain' in request.resource.data) || (request.resource.data.domain is string && request.resource.data.domain.size() <= 255))
+          && (!('lawId' in request.resource.data) || (request.resource.data.lawId is string && request.resource.data.lawId.size() <= 100))
           && request.resource.data.title is string
           && request.resource.data.title.size() <= 250
           && request.resource.data.content is string
-          && request.resource.data.content.size() <= 60000;
+          && request.resource.data.content.size() <= 60000
+          && (!('createdAt' in request.resource.data) || (request.resource.data.createdAt is string && request.resource.data.createdAt.size() <= 64))
+          && (request.method == 'create' || (request.resource.data.id == resource.data.id && request.resource.data.userId == resource.data.userId));
       }
 
       match /consents/{consentId} {
-        allow read, delete: if isOwner(userId) && isValidId(consentId);
+        allow get, delete: if isOwner(userId) && isValidId(consentId) && (resource == null || resource.data.uid == request.auth.uid);
+        allow list: if isOwner(userId) && resource.data.uid == request.auth.uid;
         allow create: if isOwner(userId)
           && isValidId(consentId)
+          && request.resource.data.keys().hasAll(['uid', 'consentType', 'policyVersion'])
           && request.resource.data.keys().hasOnly(['uid', 'email', 'consentType', 'policyVersion', 'timestamp', 'ipUserAgentRecorded'])
           && request.resource.data.uid == request.auth.uid
           && request.resource.data.consentType is string
           && request.resource.data.consentType.size() <= 80
           && request.resource.data.policyVersion is string
-          && request.resource.data.policyVersion.size() <= 40;
+          && request.resource.data.policyVersion.size() <= 40
+          && (!('timestamp' in request.resource.data) || request.resource.data.timestamp == request.time);
         allow update: if false;
       }
 
+      // Unused legacy subcollection locked down (deny-by-default)
       match /chat_sessions/{sessionId} {
-        allow read, write: if isOwner(userId) && isValidId(sessionId);
+        allow read, write: if false;
 
         match /messages/{messageId} {
-          allow read, delete: if isOwner(userId) && isValidId(sessionId) && isValidId(messageId);
-          allow create, update: if isOwner(userId)
-            && isValidId(sessionId)
-            && isValidId(messageId)
-            && request.resource.data.content is string
-            && request.resource.data.content.size() <= 25000;
+          allow read, write: if false;
         }
       }
     }
 
-    // 5. Rate Limit Tracker per User
+    // 5. Rate Limit Tracker - Never writable by clients (server/admin only)
     match /scan_rate_limits/{userId} {
-      allow read, write: if isOwner(userId) && isValidId(userId);
+      allow read, write: if false;
     }
 
     // 6. Global Verified World Sovereign Laws Database (Public Read, Admin Write)
@@ -147,31 +238,35 @@ service cloud.firestore {
     match /transactions/{txnId} {
       allow create: if isSignedIn()
         && isValidId(txnId)
+        && txnId == 'txn_utr_' + request.resource.data.referenceId
         && request.resource.data.keys().hasAll(['id', 'userId', 'referenceId', 'domain', 'tier', 'status'])
         && request.resource.data.keys().hasOnly(['id', 'userId', 'referenceId', 'domain', 'tier', 'tierName', 'priceInr', 'orgName', 'email', 'taxId', 'status', 'createdAt', 'submittedAt'])
+        && request.resource.data.id == txnId
         && request.resource.data.userId == request.auth.uid
         && request.resource.data.status == 'pending_verification'
         && request.resource.data.tier in ['patch-code', 'dpdp-india', 'gdpr-global', 'full-bundle']
-        && request.resource.data.domain is string
-        && request.resource.data.domain.size() >= 3
-        && request.resource.data.domain.size() <= 253
+        && (!('tierName' in request.resource.data) || (request.resource.data.tierName is string && request.resource.data.tierName.size() <= 150))
+        && (!('priceInr' in request.resource.data) || isValidCanonicalTierPrice(request.resource.data.tier, request.resource.data.priceInr))
+        && isValidDomainId(request.resource.data.domain)
         && is12DigitUTR(request.resource.data.referenceId)
         && (!('orgName' in request.resource.data) || (request.resource.data.orgName is string && request.resource.data.orgName.size() <= 200))
-        && (!('email' in request.resource.data) || (request.resource.data.email is string && request.resource.data.email.size() <= 320))
-        && (!('taxId' in request.resource.data) || request.resource.data.taxId == null || (request.resource.data.taxId is string && request.resource.data.taxId.size() <= 40));
+        && (!('email' in request.resource.data) || isValidEmailString(request.resource.data.email))
+        && (!('taxId' in request.resource.data) || request.resource.data.taxId == null || (request.resource.data.taxId is string && request.resource.data.taxId.size() <= 40))
+        && (!('createdAt' in request.resource.data) || request.resource.data.createdAt == request.time);
       allow read, update, delete: if isAdmin();
     }
 
-    // 8. Active Domain Licenses (Public Read for License Verification, Admin Write)
+    // 8. Active Domain Licenses (Public Single-Domain Lookup Only; No Public Listing)
     match /licenses/{domain} {
-      allow read: if true;
-      allow write: if isAdmin() && isValidId(domain);
+      allow get: if isAdmin() || (isValidDomainId(domain) && (resource == null || resource.data.domain == domain));
+      allow list: if isAdmin();
+      allow write: if isAdmin() && isValidDomainId(domain);
     }
 
-    // 9. Test connection ping
+    // 9. Test connection ping (single document only, no collection listing)
     match /test/{testId} {
-      allow read: if true;
-      allow write: if false;
+      allow get: if testId == 'connection';
+      allow list, write: if false;
     }
 
     // 10. Admin Bulk Lead Scans
@@ -187,7 +282,7 @@ service cloud.firestore {
 
     // 12. Live Telemetry Audit Scans (Public Certificate Get by ID + Validated Create; Admin List/Manage)
     match /audit_scans/{scanId} {
-      allow get: if isValidId(scanId);
+      allow get: if isAdmin() || (isValidId(scanId) && scanId.matches('^ASJI-2026-[A-Z0-9]{4,12}$') && (resource == null || resource.data.audit_ref_id == scanId));
       allow list: if isAdmin();
       allow create: if isValidId(scanId)
         && scanId.matches('^ASJI-2026-[A-Z0-9]{4,12}$')
@@ -206,24 +301,28 @@ service cloud.firestore {
           'timestamp'
         ])
         && request.resource.data.audit_ref_id == scanId
-        && request.resource.data.domain is string
-        && request.resource.data.domain.size() >= 3
-        && request.resource.data.domain.size() <= 253
+        && isValidDomainId(request.resource.data.domain)
+        && (!('target' in request.resource.data) || (request.resource.data.target is string && request.resource.data.target.size() <= 512))
+        && (!('framework' in request.resource.data) || (request.resource.data.framework is string && request.resource.data.framework.size() <= 80))
+        && (!('politech_mode' in request.resource.data) || request.resource.data.politech_mode is bool)
+        && (!('verdict' in request.resource.data) || request.resource.data.verdict in ['COMPLIANT', 'MODERATE RISK', 'CRITICAL NON-COMPLIANT'])
         && request.resource.data.compliance_score is number
         && request.resource.data.compliance_score >= 0
         && request.resource.data.compliance_score <= 100
         && request.resource.data.findings is list
         && request.resource.data.findings.size() <= 25
+        && (!('score_breakdown' in request.resource.data) || (request.resource.data.score_breakdown is list && request.resource.data.score_breakdown.size() <= 30))
         && request.resource.data.created_at is string
-        && request.resource.data.created_at.size() <= 64;
+        && request.resource.data.created_at.size() <= 64
+        && (!('timestamp' in request.resource.data) || request.resource.data.timestamp == request.time);
       allow update, delete: if isAdmin();
     }
 
-    // 13. Persistent Payment Unlocks (Normalized Domain Verified Lookup + Anti-Fraud UTR Gate)
+    // 13. Persistent Payment Unlocks (Zero-PII Verified Single-Domain Lookup + Anti-Fraud UTR Gate)
     match /payment_unlocks/{unlockId} {
       allow get: if isAdmin()
         || (
-          isValidId(unlockId)
+          isValidDomainId(unlockId)
           && (
             resource == null
             || (resource.data.status == 'verified' && resource.data.domain == unlockId)
@@ -232,7 +331,7 @@ service cloud.firestore {
       allow list: if isAdmin();
       allow create: if (
         isValidId(unlockId)
-        && unlockId.matches('^req_[0-9]+_[a-z0-9]+$')
+        && unlockId == 'req_utr_' + request.resource.data.referenceId
         && request.resource.data.keys().hasAll(['id', 'domain', 'referenceId', 'tier', 'status', 'created_at'])
         && request.resource.data.keys().hasOnly([
           'id',
@@ -250,15 +349,17 @@ service cloud.firestore {
           'createdAt'
         ])
         && request.resource.data.id == unlockId
+        && (!('userId' in request.resource.data) || request.resource.data.userId == null || (isSignedIn() && request.resource.data.userId == request.auth.uid))
         && request.resource.data.status == 'pending'
         && request.resource.data.tier in ['patch-code', 'dpdp-india', 'gdpr-global', 'full-bundle']
-        && request.resource.data.domain is string
-        && request.resource.data.domain.size() >= 3
-        && request.resource.data.domain.size() <= 253
+        && (!('tierName' in request.resource.data) || (request.resource.data.tierName is string && request.resource.data.tierName.size() <= 150))
+        && (!('priceInr' in request.resource.data) || isValidCanonicalTierPrice(request.resource.data.tier, request.resource.data.priceInr))
+        && isValidDomainId(request.resource.data.domain)
         && is12DigitUTR(request.resource.data.referenceId)
         && (!('orgName' in request.resource.data) || (request.resource.data.orgName is string && request.resource.data.orgName.size() <= 200))
-        && (!('email' in request.resource.data) || (request.resource.data.email is string && request.resource.data.email.size() <= 320))
+        && (!('email' in request.resource.data) || isValidEmailString(request.resource.data.email))
         && (!('taxId' in request.resource.data) || request.resource.data.taxId == null || (request.resource.data.taxId is string && request.resource.data.taxId.size() <= 40))
+        && (!('createdAt' in request.resource.data) || request.resource.data.createdAt == request.time)
       ) || isAdmin();
       allow update, delete: if isAdmin();
     }
@@ -291,15 +392,14 @@ service cloud.firestore {
         && request.resource.data.fullName is string
         && request.resource.data.fullName.size() >= 2
         && request.resource.data.fullName.size() <= 150
-        && request.resource.data.email is string
-        && request.resource.data.email.size() >= 5
-        && request.resource.data.email.size() <= 254
+        && isValidEmailString(request.resource.data.email)
         && (!('domainRef' in request.resource.data) || (request.resource.data.domainRef is string && request.resource.data.domainRef.size() <= 253))
         && request.resource.data.summary is string
         && request.resource.data.summary.size() >= 15
         && request.resource.data.summary.size() <= 2000
         && request.resource.data.createdAt is string
-        && request.resource.data.createdAt.size() <= 64;
+        && request.resource.data.createdAt.size() <= 64
+        && (!('timestamp' in request.resource.data) || request.resource.data.timestamp == request.time);
       allow read, update, delete: if isAdmin();
     }
 
@@ -318,10 +418,13 @@ service cloud.firestore {
         ])
         && request.resource.data.id == recordId
         && request.resource.data.choice in ['Accepted', 'Rejected', 'Managed', 'ScanAuthorized']
+        && (!('categories' in request.resource.data) || request.resource.data.categories is map)
+        && (!('domainContext' in request.resource.data) || (request.resource.data.domainContext is string && request.resource.data.domainContext.size() <= 253))
         && request.resource.data.policyVersion is string
         && request.resource.data.policyVersion.size() <= 40
         && request.resource.data.createdAt is string
-        && request.resource.data.createdAt.size() <= 64;
+        && request.resource.data.createdAt.size() <= 64
+        && (!('timestamp' in request.resource.data) || request.resource.data.timestamp == request.time);
       allow read, delete: if isAdmin();
       allow update: if false;
     }

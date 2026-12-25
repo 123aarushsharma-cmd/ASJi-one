@@ -2,6 +2,7 @@ import fs from "node:fs";
 import path from "node:path";
 import crypto from "node:crypto";
 import type { AuditReport } from "./audit-types";
+import { DANGEROUS_OBJECT_KEYS, stripDangerousKeys } from "./security.server";
 
 export type StoredAuditRecord = {
   id: string;
@@ -20,7 +21,7 @@ const DB_FILE = path.join(DB_DIR, "scans_db.json");
 const memoryAuditCache = new Map<string, AuditReport>();
 
 export function normalizeTargetKey(target: string): string {
-  if (!target) return "";
+  if (!target || typeof target !== "string") return "";
   let key = target.toLowerCase().trim();
   key = key.replace(/^https?:\/\//i, "");
   key = key.replace(/^www\./i, "");
@@ -29,10 +30,36 @@ export function normalizeTargetKey(target: string): string {
   key = key.split("#")[0];
   key = key.split(":")[0]; // strip port
   key = key.split(" ")[0]; // strip trailing descriptions
-  return key.trim();
+  key = key.trim().slice(0, 253);
+  if (!key || DANGEROUS_OBJECT_KEYS.has(key)) return "";
+  return key;
 }
 
 const SAFE_AUDIT_ID_RE = /^[a-zA-Z0-9_-]{6,64}$/;
+const SAFE_VISITOR_ID_RE = /^[a-zA-Z0-9_.:@-]{3,128}$/;
+
+export interface RecordAccessContext {
+  visitorId?: string;
+  isAdmin?: boolean;
+}
+
+function normalizeOwnerId(visitorId?: string): string {
+  if (!visitorId || typeof visitorId !== "string") return "";
+  const trimmed = visitorId.trim();
+  return SAFE_VISITOR_ID_RE.test(trimmed) ? trimmed : "";
+}
+
+function cacheKeyFor(visitorId: string, targetKey: string): string {
+  return `${visitorId}::${targetKey}`;
+}
+
+function canAccessRecord(record: StoredAuditRecord, access?: RecordAccessContext): boolean {
+  if (!access) return false;
+  if (access.isAdmin === true) return true;
+  const ownerId = normalizeOwnerId(access.visitorId);
+  if (!ownerId) return false;
+  return record.visitorId === ownerId;
+}
 
 function ensureDbFile(): StoredAuditRecord[] {
   try {
@@ -44,10 +71,11 @@ function ensureDbFile(): StoredAuditRecord[] {
       return [];
     }
     const content = fs.readFileSync(DB_FILE, "utf-8");
-    const rawRecords = JSON.parse(content) as StoredAuditRecord[];
-    if (!Array.isArray(rawRecords)) return [];
+    const parsed = JSON.parse(content) as unknown;
+    if (!Array.isArray(parsed)) return [];
+    const rawRecords = stripDangerousKeys(parsed) as StoredAuditRecord[];
 
-    // Strictly deduplicate existing records by normalized targetKey to prevent repeated results
+    // Deduplicate strictly within the same owner (visitorId + targetKey) to isolate accounts
     const seen = new Set<string>();
     const deduplicatedRecords: StoredAuditRecord[] = [];
     let hadDuplicates = false;
@@ -55,20 +83,23 @@ function ensureDbFile(): StoredAuditRecord[] {
     for (const r of rawRecords) {
       if (!r || typeof r !== "object") continue;
       const key = normalizeTargetKey(r.targetKey || r.target || r.report?.target);
+      const ownerId = normalizeOwnerId(r.visitorId) || "default-visitor";
       if (!key) continue;
-      if (seen.has(key)) {
+      const compositeKey = cacheKeyFor(ownerId, key);
+      if (seen.has(compositeKey)) {
         hadDuplicates = true;
         continue;
       }
-      seen.add(key);
+      seen.add(compositeKey);
       const normalizedRecord: StoredAuditRecord = {
         ...r,
+        visitorId: ownerId,
         targetKey: key,
         target: r.target || key,
       };
       deduplicatedRecords.push(normalizedRecord);
       if (r.report) {
-        memoryAuditCache.set(key, r.report);
+        memoryAuditCache.set(compositeKey, r.report);
       }
     }
 
@@ -100,14 +131,16 @@ export async function saveAuditToDb(
   rawTarget?: string,
   visitorId = "default-visitor",
 ): Promise<{ id: string; savedAt: string }> {
+  const safeOwnerId = normalizeOwnerId(visitorId) || "default-visitor";
   const records = ensureDbFile();
   const savedAt = new Date().toISOString();
   const primaryKey = normalizeTargetKey(rawTarget || report.target);
   const secondaryKey = normalizeTargetKey(report.target);
   const targetKey = primaryKey || secondaryKey;
 
-  // Single-record authoritative check: replace any existing record with identical targetKey
+  // Owner-scoped deduplication: never overwrite another account's record
   const existingIdx = records.findIndex((r) => {
+    if (r.visitorId !== safeOwnerId) return false;
     const rKey =
       r.targetKey || normalizeTargetKey(r.target) || normalizeTargetKey(r.report?.target);
     return rKey === targetKey || rKey === primaryKey || rKey === secondaryKey;
@@ -121,6 +154,7 @@ export async function saveAuditToDb(
     const existing = records[existingIdx];
     const updatedRecord: StoredAuditRecord = {
       ...existing,
+      visitorId: safeOwnerId,
       savedAt,
       target: report.target || existing.target,
       targetKey,
@@ -133,7 +167,7 @@ export async function saveAuditToDb(
     id = "scan_" + crypto.randomBytes(8).toString("hex");
     const newRecord: StoredAuditRecord = {
       id,
-      visitorId,
+      visitorId: safeOwnerId,
       savedAt,
       target: report.target || targetKey,
       targetKey,
@@ -143,9 +177,9 @@ export async function saveAuditToDb(
     updatedRecords = [newRecord, ...records];
   }
 
-  if (targetKey) memoryAuditCache.set(targetKey, report);
-  if (primaryKey) memoryAuditCache.set(primaryKey, report);
-  if (secondaryKey) memoryAuditCache.set(secondaryKey, report);
+  if (targetKey) memoryAuditCache.set(cacheKeyFor(safeOwnerId, targetKey), report);
+  if (primaryKey) memoryAuditCache.set(cacheKeyFor(safeOwnerId, primaryKey), report);
+  if (secondaryKey) memoryAuditCache.set(cacheKeyFor(safeOwnerId, secondaryKey), report);
 
   writeDbFile(updatedRecords.slice(0, 100));
 
@@ -155,19 +189,22 @@ export async function saveAuditToDb(
 export async function findRecentAuditByTarget(
   rawTarget: string,
   maxAgeHours = 0, // 0 means lifetime permanent caching
+  visitorId = "default-visitor",
 ): Promise<AuditReport | null> {
+  const safeOwnerId = normalizeOwnerId(visitorId);
+  if (!safeOwnerId) return null;
   const searchKey = normalizeTargetKey(rawTarget);
   if (!searchKey) return null;
 
-  // 1. Check fast in-memory cache first
-  if (memoryAuditCache.has(searchKey)) {
-    return memoryAuditCache.get(searchKey)!;
+  const ck = cacheKeyFor(safeOwnerId, searchKey);
+  if (memoryAuditCache.has(ck)) {
+    return memoryAuditCache.get(ck)!;
   }
 
-  // 2. Check persistent disk file
   const records = ensureDbFile();
 
   for (const r of records) {
+    if (r.visitorId !== safeOwnerId) continue;
     const recordKey =
       r.targetKey || normalizeTargetKey(r.target) || normalizeTargetKey(r.report?.target);
     if (recordKey === searchKey) {
@@ -176,7 +213,7 @@ export async function findRecentAuditByTarget(
         const recordTime = new Date(r.savedAt).getTime();
         if (recordTime < cutoff) continue;
       }
-      memoryAuditCache.set(searchKey, r.report);
+      memoryAuditCache.set(ck, r.report);
       return r.report;
     }
   }
@@ -184,25 +221,36 @@ export async function findRecentAuditByTarget(
   return null;
 }
 
-export async function getAuditFromDb(id: string): Promise<AuditReport | null> {
+export async function getAuditFromDb(
+  id: string,
+  access?: RecordAccessContext,
+): Promise<AuditReport | null> {
   if (!SAFE_AUDIT_ID_RE.test(id)) return null;
+  if (!access) return null;
   const records = ensureDbFile();
   const found = records.find((r) => r.id === id);
-  return found ? found.report : null;
+  if (!found || !canAccessRecord(found, access)) return null;
+  return found.report;
 }
 
 export async function listAuditsFromDb(
   visitorId = "default-visitor",
+  access?: RecordAccessContext,
 ): Promise<{ id: string; target: string; score: number; savedAt: string }[]> {
+  const resolvedAccess: RecordAccessContext | undefined =
+    access ?? (normalizeOwnerId(visitorId) ? { visitorId } : undefined);
+  if (!resolvedAccess) return [];
+
   const records = ensureDbFile();
   const seen = new Set<string>();
   const list: { id: string; target: string; score: number; savedAt: string }[] = [];
 
   for (const r of records) {
-    if (r.visitorId !== visitorId && visitorId !== "all") continue;
+    if (!canAccessRecord(r, resolvedAccess)) continue;
     const key = r.targetKey || normalizeTargetKey(r.target) || normalizeTargetKey(r.report?.target);
-    if (!key || seen.has(key)) continue;
-    seen.add(key);
+    const dedupeKey = cacheKeyFor(r.visitorId, key);
+    if (!key || seen.has(dedupeKey)) continue;
+    seen.add(dedupeKey);
     list.push({
       id: r.id,
       target: r.targetKey || r.target,
@@ -214,10 +262,15 @@ export async function listAuditsFromDb(
   return list.slice(0, 50);
 }
 
-export async function purgeAuditFromDb(id: string): Promise<boolean> {
+export async function purgeAuditFromDb(id: string, access?: RecordAccessContext): Promise<boolean> {
   if (!SAFE_AUDIT_ID_RE.test(id)) return false;
+  if (!access) return false;
   const records = ensureDbFile();
+  const found = records.find((r) => r.id === id);
+  if (!found || !canAccessRecord(found, access)) return false;
+
   const filtered = records.filter((r) => r.id !== id);
+  memoryAuditCache.delete(cacheKeyFor(found.visitorId, found.targetKey));
   writeDbFile(filtered);
   return true;
 }

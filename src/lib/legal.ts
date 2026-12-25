@@ -14,8 +14,8 @@ export const LEGAL = {
   phoneNumbers: ["+91 8290841179", "+91 9461584298"],
   phoneRaw: ["8290841179", "9461584298"],
   website: {
-    domain: "www.asji.online",
-    url: "https://www.asji.online",
+    domain: "asjione.com",
+    url: "https://asjione.com",
   },
   instagram: {
     handle: "@asjiweblegal",

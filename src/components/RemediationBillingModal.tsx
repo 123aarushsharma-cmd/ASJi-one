@@ -241,7 +241,7 @@ export function RemediationBillingModal({
       });
 
       if (auth.currentUser?.uid) {
-        const txnDocId = `txn_${Date.now()}_${cleanRef.slice(-5)}`;
+        const txnDocId = `txn_utr_${cleanRef}`;
         await setDoc(doc(db, "transactions", txnDocId), {
           id: txnDocId,
           userId: auth.currentUser.uid,

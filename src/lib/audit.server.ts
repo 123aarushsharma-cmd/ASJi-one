@@ -4,7 +4,6 @@ import { detectServerLocation, detectBusinessLocation, type LocationInfo } from 
 import type { ScanMethodWorked } from "./audit-types";
 import {
   directChromeFetch,
-  puppeteerRemoteRender,
   isResponseBlocked,
   inspectSslCertificate,
   inspectDnsSecurity,
@@ -14,6 +13,7 @@ import {
   type DnsSecurityDetails,
   type HygieneProbeResult,
 } from "./network-recon.server";
+import { sanitizePlainText } from "./security.server";
 import { evaluateAllChecks } from "./checks-runner";
 
 export interface DetectedScriptItem {
@@ -479,7 +479,7 @@ export async function gatherSiteEvidence(rawUrl: string): Promise<SiteEvidence> 
   let finalHtml = "";
   let finalHeaders: Record<string, string> = {};
   let finalSetCookiePreConsent: string[] = [];
-  let renderedRequests: string[] = [];
+  const renderedRequests: string[] = [];
   let lastBlockReason = "";
   let isWafBlocked = false;
   let finalUrl = target.toString();
@@ -492,15 +492,20 @@ export async function gatherSiteEvidence(rawUrl: string): Promise<SiteEvidence> 
   ]);
 
   // =========================================================================
-  // FALLBACK CHAIN 1: Direct Server fetch with full real Chrome headers (12s timeout)
+  // NATIVE BUILT-IN SCANNER: Direct server fetch (8s timeout, max 2 MB body)
   // =========================================================================
   attemptedMethods.push("Direct");
-  const directResult = await directChromeFetch(target.toString(), 12000);
+  const directResult = await directChromeFetch(target.toString(), 8000);
   finalHttpStatus = directResult.status;
   finalHtml = directResult.html;
-  finalHeaders = directResult.headers;
+  finalHeaders = Object.fromEntries(
+    Object.entries(directResult.headers).map(([k, v]) => [
+      sanitizePlainText(k.toLowerCase(), 120),
+      sanitizePlainText(v, 1024),
+    ]),
+  );
   finalUrl = directResult.finalUrl;
-  finalSetCookiePreConsent = directResult.cookies;
+  finalSetCookiePreConsent = directResult.cookies.map((c) => sanitizePlainText(c, 512));
 
   const directCheck = isResponseBlocked(finalHttpStatus, finalHtml, finalHeaders);
 
@@ -509,32 +514,6 @@ export async function gatherSiteEvidence(rawUrl: string): Promise<SiteEvidence> 
   } else {
     lastBlockReason = directCheck.reason || `Direct status ${finalHttpStatus}`;
     if (directCheck.isWafBlocked) isWafBlocked = true;
-
-    // =========================================================================
-    // FALLBACK CHAIN 2: Headless Chrome (Puppeteer) via PUPPETEER_SERVICE_URL
-    // =========================================================================
-    attemptedMethods.push("Rendered");
-    try {
-      const renderRes = await puppeteerRemoteRender(target.toString(), 25000);
-      if (renderRes) {
-        const renderCheck = isResponseBlocked(renderRes.status, renderRes.html, renderRes.headers);
-        if (!renderCheck.isBlocked) {
-          scanMethodWorked = "Rendered";
-          finalHttpStatus = renderRes.status;
-          finalHtml = renderRes.html;
-          finalHeaders = renderRes.headers;
-          finalSetCookiePreConsent = renderRes.cookies;
-          renderedRequests = renderRes.requests;
-          finalUrl = renderRes.finalUrl || target.toString();
-          isWafBlocked = false;
-        } else {
-          lastBlockReason = `Headless render returned challenge: ${renderCheck.reason}`;
-          if (renderCheck.isWafBlocked) isWafBlocked = true;
-        }
-      }
-    } catch (err) {
-      console.warn("[GatherSiteEvidence] Headless render exception:", err);
-    }
   }
 
   const httpsUpgrade = new URL(finalUrl).protocol === "https:";
@@ -671,23 +650,31 @@ export async function gatherSiteEvidence(rawUrl: string): Promise<SiteEvidence> 
     securityHeaders,
     setCookiePreConsent: finalSetCookiePreConsent.slice(0, 40),
     cookieFlagAnalysis: cookieFlagAnalysis.slice(0, 40),
-    title: textBetween(finalHtml, /<title[^>]*>([\s\S]*?)<\/title>/i) || target.hostname,
-    metaDescription: textBetween(
-      finalHtml,
-      /<meta[^>]+name=["']description["'][^>]+content=["']([^"']*)["']/i,
+    title: sanitizePlainText(
+      textBetween(finalHtml, /<title[^>]*>([\s\S]*?)<\/title>/i) || target.hostname,
+      200,
     ),
-    htmlLang: textBetween(finalHtml, /<html[^>]+lang=["']([^"']+)["']/i) || "en",
+    metaDescription: sanitizePlainText(
+      textBetween(finalHtml, /<meta[^>]+name=["']description["'][^>]+content=["']([^"']*)["']/i),
+      400,
+    ),
+    htmlLang: sanitizePlainText(
+      textBetween(finalHtml, /<html[^>]+lang=["']([^"']+)["']/i) || "en",
+      24,
+    ),
     thirdPartyHosts: forensics.thirdPartyHosts,
     trackerSignals,
     consentSignals,
     formsCollectingData: forensics.formsCollectingData,
     policyLinks: forensics.policyLinks,
     discoveredPolicyUrls: [...new Set(discoveredPolicyUrls)],
-    robotsTxt: hygieneDetails.robotsTxtContent || "",
+    robotsTxt: hygieneDetails.robotsTxtContent
+      ? sanitizePlainText(hygieneDetails.robotsTxtContent, 4000)
+      : "",
     securityTxt: hygieneDetails.securityTxtFound ? "Published" : null,
     wellKnownDntPolicy: false,
-    metaCsp,
-    corsHeaderInfo,
+    metaCsp: metaCsp ? sanitizePlainText(metaCsp, 1024) : null,
+    corsHeaderInfo: sanitizePlainText(corsHeaderInfo, 512),
     serverTech: [...new Set(techList)],
     fetchErrors,
     isBlockedOrIncomplete: false,

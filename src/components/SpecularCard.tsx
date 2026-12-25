@@ -1,4 +1,4 @@
-import React, { useRef } from "react";
+import React, { useEffect, useRef } from "react";
 
 interface SpecularCardProps {
   as?: "div" | "button";
@@ -12,8 +12,8 @@ interface SpecularCardProps {
 
 /**
  * Tactile 3D Specular Gold Card
- * Updates CSS custom properties directly on DOM nodes for 60fps cursor-tracking
- * radial gold border sheen and -3px spring elevation with zero React re-renders.
+ * Batches cursor coordinate writes inside requestAnimationFrame so pointer
+ * movement updates CSS variables cleanly at display refresh rate with zero layout thrashing.
  */
 export function SpecularCard({
   as = "div",
@@ -25,19 +25,38 @@ export function SpecularCard({
   ariaPressed,
 }: SpecularCardProps) {
   const ref = useRef<HTMLElement | null>(null);
+  const rafRef = useRef<number | null>(null);
+
+  useEffect(() => {
+    return () => {
+      if (rafRef.current !== null) {
+        cancelAnimationFrame(rafRef.current);
+      }
+    };
+  }, []);
 
   const handleMouseMove = (e: React.MouseEvent<HTMLElement>) => {
     const el = ref.current;
     if (!el) return;
-    const rect = el.getBoundingClientRect();
-    const x = e.clientX - rect.left;
-    const y = e.clientY - rect.top;
-    el.style.setProperty("--mx", `${x.toFixed(1)}px`);
-    el.style.setProperty("--my", `${y.toFixed(1)}px`);
-    el.style.setProperty("--spotlight-opacity", "1");
+    const clientX = e.clientX;
+    const clientY = e.clientY;
+    if (rafRef.current !== null) {
+      cancelAnimationFrame(rafRef.current);
+    }
+    rafRef.current = requestAnimationFrame(() => {
+      const rect = el.getBoundingClientRect();
+      el.style.setProperty("--mx", `${(clientX - rect.left).toFixed(1)}px`);
+      el.style.setProperty("--my", `${(clientY - rect.top).toFixed(1)}px`);
+      el.style.setProperty("--spotlight-opacity", "1");
+      rafRef.current = null;
+    });
   };
 
   const handleMouseLeave = () => {
+    if (rafRef.current !== null) {
+      cancelAnimationFrame(rafRef.current);
+      rafRef.current = null;
+    }
     const el = ref.current;
     if (!el) return;
     el.style.setProperty("--spotlight-opacity", "0");
